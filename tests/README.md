@@ -20,6 +20,7 @@ browser.
 | File | What it checks |
 |---|---|
 | `diction.js` | Misspelt keywords (unit checks of the fixer, then the cards), "Did you mean", Instant Answer with misspelt questions |
+| `features.js` | Clean links, the unit converter, the tab keys |
 | `ia-unit.js` | Instant Answer's pure helpers: when it answers by itself, when a follow-up needs a search |
 | `sp.js` | Every part on sample Startpage pages: home widgets, ⋮ menu, keys, pin and hide, quick cards, Instant Answer |
 | `speed.js` | The speed test card and its speedometer (Cloudflare answered by a stand-in) |
