@@ -7,6 +7,7 @@ fail=0
 run() { out=$(node "$@" 2>&1 | grep '^== '); echo "$* ${out:-== did not finish}"; case "$out" in "== "*/*" passed") n=${out#== }; [ "${n%%/*}" = "$(echo "$n" | sed 's|.*/||; s| .*||')" ] || fail=1;; *) fail=1;; esac; }
 run diction.js
 run ia-unit.js
+run features.js
 run sp.js
 run speed.js
 run ia.js

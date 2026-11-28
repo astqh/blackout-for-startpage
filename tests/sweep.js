@@ -74,6 +74,7 @@ const VIEWS = [
   { name: "timer", url: () => SP_URL("5 minute timer"), hosts: ["#sp-quick-widget"] },
   { name: "timer-options", url: () => SP_URL("5 minute timer"), hosts: ["#sp-quick-widget"], act: (p) => p.evaluate(() => document.getElementById("sp-quick-widget").shadowRoot.querySelector(".gear").click()) },
   { name: "currency", url: () => SP_URL("100 euros"), hosts: ["#sp-quick-widget"] },
+  { name: "units", url: () => SP_URL("6 ft 2 in to cm"), hosts: ["#sp-quick-widget"] },
   { name: "colour", url: () => SP_URL("#a3c4ff"), hosts: ["#sp-quick-widget"] },
   { name: "dice", url: () => SP_URL("roll 2d6"), hosts: ["#sp-quick-widget"] },
   { name: "parcel", url: () => SP_URL("track 1Z999AA10123456784"), hosts: ["#sp-quick-widget"] },
