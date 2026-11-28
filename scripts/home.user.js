@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Home widgets for Startpage
 // @namespace    blackout-for-startpage/home
-// @version      1.2.0
+// @version      1.2.1
 // @license      MIT
 // @homepageURL  https://github.com/astqh/blackout-for-startpage
 // @supportURL   https://github.com/astqh/blackout-for-startpage/issues
@@ -788,6 +788,13 @@ textarea { width: 100%; flex: 1; min-height: 7.5em; resize: vertical; line-heigh
   }
   // On the corner button: arrow keys resize (left and right by a column, up and down by 20 px), Home resets.
   function onKeyDown(e) {
+    // Esc closes Look, then leaves Customize (like Done)
+    if (e.key === "Escape" && editing) {
+      e.preventDefault();
+      if (lookOpen) { lookOpen = false; renderLook(); drawBar(); const b = root.querySelector("[data-a=look]"); if (b) b.focus(); }
+      else { const d = root.querySelector("[data-a=done]"); if (d) d.click(); }
+      return;
+    }
     const rs = e.target.closest && e.target.closest(".rs");
     if (!rs || !editing) return;
     const c = rs.closest(".card"), id = c.dataset.id, z = sizeOf(id);
@@ -969,6 +976,7 @@ textarea { width: 100%; flex: 1; min-height: 7.5em; resize: vertical; line-heigh
     root.addEventListener("pointerdown", onPointerDown);
     root.addEventListener("contextmenu", onContextMenu);
     root.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && editing) onKeyDown(e); });   // Esc from the page too
     root.addEventListener("dblclick", onDblClick);
     root.addEventListener("input", onLookInput);
     root.addEventListener("change", (e) => { if (e.target.matches && e.target.matches("input[type=color][data-k]")) { clearTimeout(lookSaveT); save(); } });

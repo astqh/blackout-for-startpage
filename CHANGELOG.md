@@ -3,6 +3,28 @@
 Each release says which day's Startpage it was tested on. If something breaks, that date helps tell whether
 Startpage changed its page since.
 
+## 1.8.0 · 28 November 2026
+
+A full check of every part, then new features. Tested in Chromium with the scripts loaded the way Violentmonkey loads
+them, on sample Startpage pages: every view of every part at 1600, 768 and 400 pixels wide, with the Blackout theme
+and without it in light and dark (`tests/sweep.js`).
+
+| Part | Version |
+|---|---|
+| Blackout theme | 1.2.2 |
+| Tweaks | 1.1.2 |
+| Home widgets | 1.2.1 |
+| Instant Answer | 2.6.1 |
+| F1 card | 1.3.3 |
+| Quick answers | 1.3.1 |
+
+Found and fixed by the check:
+
+- Esc now leaves Customize on the home page (first closing Look if it's open), also when the focus is on the page.
+- In the "Hidden and pinned sites" and "Keyboard keys" panels, Tab stays inside the panel; it used to move to the page
+  behind it, and then Esc no longer closed the panel.
+- On narrow screens the colour card no longer cuts its RGB and HSL values short.
+
 ## 1.7.0 · 24 November 2026
 
 Misspelt searches. Tested in Chromium with the scripts loaded the way Violentmonkey loads them, on sample Startpage
