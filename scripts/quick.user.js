@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Quick answers for Startpage
 // @namespace    blackout-for-startpage/quick
-// @version      1.3.0
+// @version      1.3.1
 // @license      MIT
 // @homepageURL  https://github.com/astqh/blackout-for-startpage
 // @supportURL   https://github.com/astqh/blackout-for-startpage/issues
@@ -365,6 +365,7 @@ select option { background: var(--sp-surface, Canvas); color: var(--sp-ink, Canv
 .val { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .val b { font: 600 11px var(--sp-font, sans-serif); letter-spacing: .06em; color: var(--mut); }
 .val code { font: 14px var(--sp-mono, Consolas, monospace); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 400px) { .cgrid { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; } .sw { width: 72px; height: 72px; font-size: 18px; } .val code { font-size: 12.5px; white-space: normal; overflow-wrap: anywhere; } }
 /* random */
 .coin { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; font: 700 28px var(--sp-font, sans-serif); color: #1a1406; background: radial-gradient(circle at 35% 30%, #ffe9a8, #e0a92e 70%); box-shadow: inset 0 0 0 3px rgba(0,0,0,.12); }
 .coin.flip { animation: flip .5s ease-out; }

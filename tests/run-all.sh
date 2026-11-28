@@ -11,6 +11,7 @@ run sp.js
 run speed.js
 run ia.js
 run ia-bench.js --check
+run sweep.js quick
 if curl -s -o /dev/null http://127.0.0.1:8888/ && [ -f harness.js ]; then
   run harness.js
   run sx-align.js

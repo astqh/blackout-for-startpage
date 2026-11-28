@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tweaks for Startpage
 // @namespace    blackout-for-startpage/tweaks
-// @version      1.1.1
+// @version      1.1.2
 // @license      MIT
 // @homepageURL  https://github.com/astqh/blackout-for-startpage
 // @supportURL   https://github.com/astqh/blackout-for-startpage/issues
@@ -352,7 +352,15 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
       '<button type="button" class="x" aria-label="Close">' + ICON.close + "</button></div>" + html + "</div>";
     const close = () => { ov.remove(); if (back && back.focus) back.focus({ preventScroll: true }); };
     ov.addEventListener("click", (e) => { if (e.target === ov || e.target.closest(".x")) close(); });
-    ov.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); close(); } });
+    ov.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Escape") { e.preventDefault(); close(); return; }
+      if (e.key !== "Tab") return;                              // Tab stays inside the panel while it's open
+      const f = Array.from(ov.querySelectorAll("button, input, select, textarea, a[href]")).filter((x) => !x.disabled && x.getClientRects().length);
+      const first = f[0], last = f[f.length - 1], cur = u.root.activeElement;
+      if (e.shiftKey && (cur === first || !ov.contains(cur))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (cur === last || !ov.contains(cur))) { e.preventDefault(); first.focus(); }
+    });
     u.root.append(ov);
     ov.querySelector(".x").focus();
     return ov;
