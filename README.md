@@ -234,6 +234,9 @@ address like `http://localhost:8888`. It was built for SearXNG's standard look (
 - **Image results** are bigger and sharper: even rows that keep each picture's shape, the full picture instead of
   a blurry thumbnail (through the instance's own image proxy, only near the screen), copies of the same picture left
   out, and pictures that match your search moved up. Switch it in the Violentmonkey menu.
+- **Image filters** (All, Large, Wide, Tall, Square) sit above the pictures, and the sites you hid or pinned with
+  the ⋮ menu count for pictures too.
+- **Video results** show as a grid of large thumbnails with their length, each video once.
 - **Did you mean** asks the instance's own autocomplete for a spelling (the service you picked in its preferences;
   nothing when autocomplete is off), only when a search finds almost nothing.
 - **Keys.** SearXNG has keyboard keys of its own. On its results pages the keys listed under [Tweaks](#tweaks) win,

@@ -13,7 +13,7 @@ and 400 pixels wide, with the Blackout theme and without it in light and dark (`
 |---|---|
 | Blackout theme | 1.2.2 |
 | Blackout theme for SearXNG | 1.0.2 |
-| Tweaks | 1.4.0 |
+| Tweaks | 1.5.0 |
 | Home widgets | 1.3.1 |
 | Instant Answer | 2.7.2 |
 | F1 card | 1.4.1 |
@@ -35,7 +35,15 @@ New:
 - **Units** quick answer, all on your computer: `5 km in miles`, `180 lb to kg`, `350 f to c`, `6 ft 2 in to cm`,
   `100 kmh in mph`, `2 cups in ml` (length, weight, volume, speed, temperature). Change the amount or the units in the
   card; feet are also shown in feet and inches. Its own switch under ⚙.
-- **Tab keys**: `g` then `w`, `i`, `v` or `n` opens the Web, Images, Videos or News tab.
+- **Tab keys**: `g` then `w`, `i`, `v` or `n` opens the Web, Images, Videos or News tab (on SearXNG: General,
+  Images, Videos, News).
+- On SearXNG, clean links also covers its result links; its own image-proxy links stay as they are.
+- **Image filters** (SearXNG): All, Large (2 megapixels or more), Wide, Tall and Square above the pictures, each with
+  its count; empty ones are left out. Your hidden and pinned sites from the ⋮ menu now count for pictures too.
+- **Video results** (SearXNG): a grid of 16:9 thumbnails with the length on them, a two-line title, the site and a
+  short description, and each video once (the same video from youtube.com, youtu.be or a Piped or Invidious mirror
+  showed up to three times). Switch in the Violentmonkey menu ("Video results: …"). The thumbnails themselves can't
+  be made sharper: an instance's image proxy signs each address, so a larger size can't be asked for.
 
 ## 1.9.0 · 24 November 2026 (SearXNG)
 

@@ -5,7 +5,8 @@ const { check, done } = reporter();
 const BASE = "http://127.0.0.1:8888";
 const state = (p) => p.evaluate(() => {
   const box = document.querySelector("#urls"), arts = Array.from(box.querySelectorAll("article.result-images"));
-  const shown = arts.filter((a) => getComputedStyle(a).display !== "none");
+  // in the order you see them (pinned sites move up through the layout's order)
+  const shown = arts.filter((a) => getComputedStyle(a).display !== "none").sort((x, y) => { const a = x.getBoundingClientRect(), b = y.getBoundingClientRect(); return Math.round(a.top) - Math.round(b.top) || a.left - b.left; });
   return { grid: box.classList.contains("spt-img"), total: arts.length, shown: shown.length,
     order: shown.map((a) => a.querySelector(".title").textContent + " @" + a.querySelector(".source").textContent),
     heights: shown.map((a) => Math.round(a.querySelector("img.image_thumbnail").getBoundingClientRect().height)),
@@ -75,6 +76,48 @@ const state = (p) => p.evaluate(() => {
   await p.goto(BASE + "/search?q=husky&categories=images"); await p.waitForTimeout(2000);
   st = await state(p);
   check("switched off: SearXNG's own image layout, all results, original order", !st.grid && st.shown === 12 && /Holiday snapshot/.test(st.order[0]));
+  await p.context().close();
+  // filters above the pictures
+  p = await page(1600);
+  await p.goto(BASE + "/search?q=husky&categories=images"); await p.waitForTimeout(2200);
+  const chips = () => p.evaluate(() => Array.from(document.querySelectorAll(".spt-img-filters button")).map((b) => b.textContent + (b.getAttribute("aria-pressed") === "true" ? "*" : "")));
+  const visibleN = () => p.evaluate(() => Array.from(document.querySelectorAll("#urls article.result-images")).filter((a) => getComputedStyle(a).display !== "none").length);
+  check("filters: chips with counts, empty ones left out", JSON.stringify(await chips()) === JSON.stringify(["All10*", "Large4", "Wide8", "Tall2"]), JSON.stringify(await chips()));
+  await p.locator('.spt-img-filters button[data-f="tall"]').click(); await p.waitForTimeout(300);
+  check("filters: Tall shows the 2 tall pictures, chip marked and keeps the focus", (await visibleN()) === 2 && (await chips()).includes("Tall2*") && await p.evaluate(() => document.activeElement.textContent === "Tall2"), (await visibleN()) + " " + JSON.stringify(await chips()));
+  await p.locator('.spt-img-filters button[data-f="large"]').click(); await p.waitForTimeout(300);
+  check("filters: Large shows the 4 pictures of 2 megapixels or more", (await visibleN()) === 4);
+  await p.locator('.spt-img-filters button[data-f=""]').click(); await p.waitForTimeout(300);
+  check("filters: All shows everything again", (await visibleN()) === 10);
+  const muts = await p.evaluate(() => new Promise((r) => { let n = 0; const o = new MutationObserver((m) => { n += m.length; }); o.observe(document.querySelector("#urls"), { childList: true, subtree: true, attributes: true, characterData: true }); setTimeout(() => { o.disconnect(); r(n); }, 1500); }));
+  check("filters: nothing redrawn while the page sits still", muts === 0, muts + " changes in 1.5 s");
+  await p.screenshot({ path: "shots/images-filters-1600.png", clip: { x: 0, y: 0, width: 1600, height: 520 } });
+  // hidden and pinned sites count for pictures
+  await p.evaluate(() => localStorage.setItem("__gm_tweaks:sites", JSON.stringify({ hidden: ["walls.example.org"], pinned: ["zoo.example.org"] })));
+  await p.reload(); await p.waitForTimeout(2200);
+  st = await state(p);
+  check("site rules: a hidden site's pictures are left out, a pinned site's come first", !st.order.some((o) => /walls\.example/.test(o)) && /zoo\.example/.test(st.order[0]), st.order.slice(0, 3).join(" | "));
+  await p.context().close();
+  // video results
+  for (const w of [1600, 400]) {
+    p = await page(w);
+    await p.goto(BASE + "/search?q=rust&categories=videos"); await p.waitForTimeout(2200);
+    const v = await p.evaluate(() => {
+      const box = document.querySelector("#urls"), arts = Array.from(box.querySelectorAll("article.result-videos")), shown = arts.filter((a) => getComputedStyle(a).display !== "none");
+      const geo = shown.map((a) => { const t = a.querySelector(".thumbnail_link").getBoundingClientRect(), l = a.querySelector(".thumbnail_length").getBoundingClientRect(), d = a.querySelector(".result_inner > span[style*='float']"), dr = d && d.getBoundingClientRect(), h = a.querySelector("h3").getBoundingClientRect();
+        return { ratio: +(t.width / t.height).toFixed(2), badgeIn: l.right <= t.right && l.bottom <= t.bottom && l.left >= t.left + t.width / 2, dotsIn: !!dr && dr.top >= t.top && dr.right <= t.right + 1, titleBelow: h.top >= t.bottom - 1 }; });
+      const cols = new Set(shown.map((a) => Math.round(a.getBoundingClientRect().left))).size;
+      return { grid: getComputedStyle(box).display, total: arts.length, shown: shown.length, cols, geo, note: (box.querySelector(".spt-vid-note") || {}).textContent || "", overflow: document.documentElement.scrollWidth > innerWidth + 1 };
+    });
+    check("videos " + w + ": a grid, each video once (3 copies of one video → 1)", v.grid === "grid" && v.total === 6 && v.shown === 4 && /2 copies of videos already shown were left out/.test(v.note), JSON.stringify({ grid: v.grid, total: v.total, shown: v.shown, note: v.note }));
+    check("videos " + w + ": 16:9 thumbnails, length on the thumbnail, ⋮ on its corner, title under it", v.geo.every((g) => Math.abs(g.ratio - 1.78) < 0.03 && g.badgeIn && g.dotsIn && g.titleBelow), JSON.stringify(v.geo));
+    check("videos " + w + ": " + (w === 400 ? "one column, nothing wider than the screen" : "two or more columns beside SearXNG's sidebar"), w === 400 ? v.cols === 1 && !v.overflow : v.cols >= 2, v.cols + " columns, overflow " + v.overflow);
+    await p.screenshot({ path: "shots/videos-" + w + ".png" });
+    await p.context().close();
+  }
+  p = await page(1600, { videos: false });
+  await p.goto(BASE + "/search?q=rust&categories=videos"); await p.waitForTimeout(1800);
+  check("videos: switched off → SearXNG's own list", await p.evaluate(() => getComputedStyle(document.querySelector("#urls")).display !== "grid" && document.querySelectorAll("#urls article.result-videos").length === 6));
   await p.context().close();
   if (process.argv.includes("live")) {
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, locale: "en-US", userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36", deviceScaleFactor: 2 });
