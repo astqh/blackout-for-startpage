@@ -142,8 +142,8 @@
   let darkCache = null;
   function isDark() {
     if (darkCache !== null) return darkCache;
-    const c = (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) || []).map(Number);
-    darkCache = c.length < 3 || c[3] === 0 ? matchMedia("(prefers-color-scheme: dark)").matches : 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 128;
+    // body, then html, then any full-page wrapper; nothing painted means the browser canvas (dark only if the page asks)
+    darkCache = (() => { const rgb = (e) => (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || []).map(Number); for (const e of [document.body, document.documentElement, ...document.elementsFromPoint(innerWidth / 2, innerHeight - 2).reverse()]) { const c = rgb(e); if (c.length >= 3 && c[3] !== 0) return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 128; } const cs = getComputedStyle(document.documentElement).colorScheme || ""; return /dark/.test(cs) && (!/light/.test(cs) || matchMedia("(prefers-color-scheme: dark)").matches); })();
     return darkCache;
   }
   function shadowHost(tag, styles, html) {

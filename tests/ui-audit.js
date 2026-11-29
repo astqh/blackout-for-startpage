@@ -6,7 +6,8 @@ const tag = process.argv[2] || "now";
 // inside the page: horizontal overflow, controls without a name, low-contrast text (WCAG ratio < 4.5 for small text)
 const AUDIT = (rootSel) => {
   const lum = (c) => { const m = c.match(/[\d.]+/g); if (!m) return null; const [r, g, b] = m.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return { L: 0.2126 * r + 0.7152 * g + 0.0722 * b, a: m[3] == null ? 1 : +m[3] }; };
-  const bgOf = (el) => { for (let e = el; e; e = e.parentElement || (e.getRootNode && e.getRootNode().host)) { const c = getComputedStyle(e).backgroundColor; const l = lum(c); if (l && l.a > 0.5) return l.L; } return lum(getComputedStyle(document.body).backgroundColor)?.a > 0.5 ? lum(getComputedStyle(document.body).backgroundColor).L : 1; };
+  // (text on a gradient or a picture can't be measured this way: skipped)
+  const bgOf = (el) => { for (let e = el; e; e = e.parentElement || (e.getRootNode && e.getRootNode().host)) { const cs = getComputedStyle(e); if (cs.backgroundImage && cs.backgroundImage !== "none") return null; const l = lum(cs.backgroundColor); if (l && l.a > 0.5) return l.L; } return lum(getComputedStyle(document.body).backgroundColor)?.a > 0.5 ? lum(getComputedStyle(document.body).backgroundColor).L : 1; };
   const out = { overflow: [], unnamed: [], contrast: [] };
   const roots = []; const host = document.querySelector(rootSel); if (host && host.shadowRoot) roots.push(host.shadowRoot);
   for (const r of roots) {
@@ -19,7 +20,7 @@ const AUDIT = (rootSel) => {
         if (!name) out.unnamed.push(el.tagName + "." + el.className);
       }
       const own = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
-      if (own) { const f = lum(st.color); if (f) { const bg = bgOf(el); const hi = Math.max(f.L, bg), lo = Math.min(f.L, bg); const ratio = (hi + 0.05) / (lo + 0.05); const big = parseFloat(st.fontSize) >= 18.6 || (parseFloat(st.fontSize) >= 14 && +st.fontWeight >= 700);
+      if (own) { const f = lum(st.color); const bg = f ? bgOf(el) : null; if (f && bg !== null) { const hi = Math.max(f.L, bg), lo = Math.min(f.L, bg); const ratio = (hi + 0.05) / (lo + 0.05); const big = parseFloat(st.fontSize) >= 18.6 || (parseFloat(st.fontSize) >= 14 && +st.fontWeight >= 700);
         if (ratio < (big ? 3 : 4.5) && f.a > 0.5) out.contrast.push(el.tagName + "." + (el.className || "") + " '" + el.textContent.trim().slice(0, 24) + "' " + ratio.toFixed(2)); } }
     }
   }

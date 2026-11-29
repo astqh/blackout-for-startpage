@@ -25,6 +25,9 @@ Found and fixed by the check:
   behind it, and then Esc no longer closed the panel.
 - On narrow screens the colour card no longer cuts its RGB and HSL values short.
 - Esc closes Instant Answer's ⋯ menu also when the focus has moved away from it.
+- Without the theme, with the computer set to dark: Instant Answer's settings and conversation panels were white with
+  pale grey text, and the home page's Customize link was pale grey on white. The parts now check what's actually
+  painted behind the page (not just the system setting), and their panels follow the page's light or dark.
 
 New:
 

@@ -359,9 +359,9 @@
 
   // ---------------------------------------------------------------- UI
   const CSS = `
-:host { all: initial; display: block; margin: 0 0 18px; color: inherit;
+:host { all: initial; display: block; margin: 0 0 18px; color: inherit; color-scheme: light;
   --acc: var(--sp-accent, #3f51c8); --mut: var(--sp-muted, #5f6368); --onacc: var(--sp-bg, #ffffff); --up: #1b7f5e; }
-:host([data-dark]) { --acc: var(--sp-accent, #8ab4f8); --mut: var(--sp-muted, #9aa0a6); --onacc: var(--sp-bg, #202124); --up: #4fd1a5; }
+:host([data-dark]) { color-scheme: dark; --acc: var(--sp-accent, #8ab4f8); --mut: var(--sp-muted, #9aa0a6); --onacc: var(--sp-bg, #202124); --up: #4fd1a5; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .card { font: 14px/1.45 var(--sp-font, "Segoe UI", system-ui, sans-serif); color: var(--sp-ink, inherit); border: 1px solid var(--sp-line-strong, rgba(127,127,127,.28)); border-radius: 16px; background: var(--sp-surface, rgba(127,127,127,.05)); overflow: hidden; font-variant-numeric: tabular-nums; }
@@ -479,8 +479,9 @@ select option { background: var(--sp-surface, Canvas); color: var(--sp-ink, Canv
     if (!list || !list.parentNode) return false;
     host = document.createElement("div"); host.id = "sp-quick-widget";
     // light or dark page, for the colours used when no theme sets them (the same test as the other scripts)
-    const bg = (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) || []).map(Number);
-    if (bg.length < 3 || bg[3] === 0 ? matchMedia("(prefers-color-scheme: dark)").matches : 0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2] < 128) host.setAttribute("data-dark", "");
+    // (body, then html, then any full-page wrapper; nothing painted means the browser canvas, dark only if the page asks)
+    const dark = (() => { const rgb = (e) => (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || []).map(Number); for (const e of [document.body, document.documentElement, ...document.elementsFromPoint(innerWidth / 2, innerHeight - 2).reverse()]) { const c = rgb(e); if (c.length >= 3 && c[3] !== 0) return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 128; } const cs = getComputedStyle(document.documentElement).colorScheme || ""; return /dark/.test(cs) && (!/light/.test(cs) || matchMedia("(prefers-color-scheme: dark)").matches); })();
+    if (dark) host.setAttribute("data-dark", "");
     root = host.attachShadow({ mode: "closed" });
     root.innerHTML = "<style>" + CSS + '</style><section class="card" style="container-type: inline-size"></section>';
     place();
