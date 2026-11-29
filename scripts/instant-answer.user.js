@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Instant Answer for Startpage
 // @namespace    blackout-for-startpage/instant-answer
-// @version      2.7.1
+// @version      2.7.2
 // @license      MIT
 // @homepageURL  https://github.com/astqh/blackout-for-startpage
 // @supportURL   https://github.com/astqh/blackout-for-startpage/issues
@@ -824,6 +824,7 @@ button.btn:hover { border-color: var(--acc); }
     // Close the ⋯ menu on any click outside it (clicks inside the box arrive here; clicks on the page arrive at document).
     root.addEventListener("click", (e) => { const mw = root.querySelector(".menu-wrap"); if (mw && !mw.contains(e.target)) closeMenu(); });
     document.addEventListener("click", (e) => { if (e.target !== host) closeMenu(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") { const m = root.querySelector(".menu"); if (m && !m.hidden) closeMenu(); } });   // Esc from anywhere
     guard();
     return true;
   }

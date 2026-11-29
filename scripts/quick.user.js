@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Quick answers for Startpage
 // @namespace    blackout-for-startpage/quick
-// @version      1.4.0
+// @version      1.5.0
 // @license      MIT
 // @homepageURL  https://github.com/astqh/blackout-for-startpage
 // @supportURL   https://github.com/astqh/blackout-for-startpage/issues
@@ -49,7 +49,7 @@
   const EURO = "AT BE HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES".split(" ");
   const localCurrency = () => ({ CA: "CAD", US: "USD", GB: "GBP", AU: "AUD", NZ: "NZD", JP: "JPY", CH: "CHF", IN: "INR", SE: "SEK", NO: "NOK", DK: "DKK",
     PL: "PLN", CZ: "CZK", HU: "HUF", BR: "BRL", MX: "MXN", ZA: "ZAR", SG: "SGD", HK: "HKD", KR: "KRW", CN: "CNY", TR: "TRY", IL: "ILS" }[REGION] || (EURO.includes(REGION) ? "EUR" : "USD"));
-  const DEFAULTS = { enabled: true, timer: true, sound: true, parcel: true, colour: true, random: true, currency: true, speed: true, gauge: true, suggest: true, translate: true, translateAuto: true, home: localCurrency() };
+  const DEFAULTS = { enabled: true, timer: true, sound: true, parcel: true, colour: true, random: true, currency: true, units: true, speed: true, gauge: true, suggest: true, translate: true, translateAuto: true, home: localCurrency() };
   const settings = () => Object.assign({}, DEFAULTS, GM_getValue("settings", {}));
   const saveSettings = (s) => GM_setValue("settings", s);
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -60,7 +60,7 @@
   // closest to (one letter off, or two for words of 7+ letters, a swap of two letters counting as one), unless it is
   // an everyday word itself (COMMON, made by tests/make-common.js from a list of common English words). Searches are
   // always tried as typed first, so exact searches work exactly as before; this only rescues near-misses.
-  const COMMON = new Set(/*COMMON*/"that your time news than used last most best read details long version found posts text times content card training join west plan cost medical america east four hand interest head australia trade green collection past land france records downloads sound fact germany toys loss brand king pics port lost tour role lesbian nice band starting song numbers feature deal round networks catalog teaching grand uses rest pack internal race host wife packages african connect selling trading persons tests pink context measures generation generated creek tours talking rank russia cast iron vice truck concept knew frank clip sounds korea bath leads serving finish creation delivered toll convention colors spend americans remains dick concern seek tracks poll leisure concert deliver connections converter checks rear bound threads transaction rice consent contest yours transition latina converted nick philippines generate indonesia seed measured grace cookies pleasure crack picks coins sand seal sick checked lisa pour wiki ranking rack dicke boss ross publish telling bulgaria rick tiger pension franchise reads correction grounds kick meal slip florist francis packard picked doll fails latinas mice vast quiz tracked tops romania tons hang tracker passage headset arabia downloaded steering beads croatia corn artwork connector tail juan starring quit repairs colored connecting chef chuck oils delivers trails iceland pond rolls chad packing colin concerts colors slovenia hung treasure uploaded americas dive audi trick raid timber headers geek randy translated interact slovakia troy latino chick tray thong sucks forming collar terrace trance spelling fist worn tier speeds brandon translations reel buck usgs pest sticker satin tent hindu lasting poet nails deutsche realm quad tracy tract wound conviction serbia rounds usda seekers nest moss italia sherman colon polished mails backing intranet paso pose generators generates ours shipments translator"/*/COMMON*/.split(" "));
+  const COMMON = new Set(/*COMMON*/"that your time news than used last most best read store details long file version found members posts text times content card food print training point join west plan cost medical america east hard four files hand cards interest head australia once trade green collection past land france records downloads sound fact meet germany feel points toys later loss brand king pics port lost tour role lesbian nice band starting male song numbers feature deal feed sources round networks peter catalog teaching grand uses fees rest pack internal race host mike wife packages african connect selling trading milf persons tests root pink letters context measures generation generated creek tours talking rank quarter centers russia fort cast felt iron vice truck concept knew frank clip sounds korea bath leads font serving matters finish creation delivered toll mine convention colors prints spend americans remains dick knows concern kevin seek tracks poll leisure concert deliver connections converter checks rear bound threads transaction paint gray rice milk consent contest boot yours transition writers latina converted metro nick milfs philippines generate indonesia seed measured grace cookies tone pleasure pants crack picks filters coins sand seal sick checked masters lisa pour wiki ward ranking rack dicke boss ross publish telling foto centres smile bulgaria pine rick tiger mill pension franchise reads correction grounds kick meal slip grass florist francis mint packard stones liver picked doll fails latinas mice vast mills quiz tracked tops romania lite tons hang tracker passage headset arabia downloaded steering beads croatia corn artwork connector tail juan fleet starring quit reuters repairs colored sisters connecting chef chuck oils delivers trails mothers iceland pond rolls chad packing colin concerts males colors slovenia hung treasure tile uploaded hints americas dive audi trick raid timber headers geek randy translated pins interact slovakia troy latino chick tray thong sucks forming grab fool collar mobiles terrace trance spelling quarters fist mere worn gras tier guam speeds mild brandon balloon translations reel buck usgs pest sticker satin tent hindu lasting poet nails deutsche ping lighter realm smilies quad hint tracy tract incl wound conviction serbia mime rounds usda seekers grad nest mines moss italia sherman colon polished mails backing feat intranet paso tiles pose meyer generators generates ours shipments yarn translator"/*/COMMON*/.split(" "));
   function editDistance(a, b, max) {
     if (Math.abs(a.length - b.length) > max) return max + 1;
     let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -234,6 +234,42 @@
     return ms > 0 && ms <= 24 * 3600e3 ? { type: "timer", ms, label: "" } : null;
   }
 
+  // Units, all on the page: "5 km in miles", "180 lb to kg", "350 f to c", "6 ft 2 in to cm", "100 kmh in mph".
+  const UNITS = {
+    length: { m: [1, "metres"], mm: [0.001, "millimetres"], cm: [0.01, "centimetres"], km: [1000, "kilometres"], in: [0.0254, "inches"], ft: [0.3048, "feet"], yd: [0.9144, "yards"], mi: [1609.344, "miles"], nmi: [1852, "nautical miles"] },
+    weight: { kg: [1, "kilograms"], g: [0.001, "grams"], mg: [1e-6, "milligrams"], t: [1000, "tonnes"], oz: [0.028349523125, "ounces"], lb: [0.45359237, "pounds"], st: [6.35029318, "stone"] },
+    volume: { l: [1, "litres"], ml: [0.001, "millilitres"], tsp: [0.00492892159375, "teaspoons (US)"], tbsp: [0.01478676478125, "tablespoons (US)"], "fl oz": [0.0295735295625, "fluid ounces (US)"], cup: [0.2365882365, "cups (US)"], pt: [0.473176473, "pints (US)"], qt: [0.946352946, "quarts (US)"], gal: [3.785411784, "gallons (US)"] },
+    speed: { "km/h": [1, "kilometres per hour"], mph: [1.609344, "miles per hour"], "m/s": [3.6, "metres per second"], kn: [1.852, "knots"] },
+    temperature: { "°C": [0, "Celsius"], "°F": [0, "Fahrenheit"], K: [0, "kelvin"] },
+  };
+  const UNIT_WORDS = {};
+  for (const [unit, names] of Object.entries({
+    m: "m|meter|meters|metre|metres", mm: "mm|millimeter|millimeters|millimetre|millimetres", cm: "cm|centimeter|centimeters|centimetre|centimetres",
+    km: "km|kms|kilometer|kilometers|kilometre|kilometres", in: "in|inch|inches|\"", ft: "ft|foot|feet|'", yd: "yd|yds|yard|yards", mi: "mi|mile|miles", nmi: "nmi|nautical mile|nautical miles",
+    kg: "kg|kgs|kilo|kilos|kilogram|kilograms", g: "g|gram|grams", mg: "mg|milligram|milligrams", t: "tonne|tonnes|metric ton|metric tons", oz: "oz|ounce|ounces",
+    lb: "lb|lbs|pound|pounds", st: "st|stone|stones", l: "l|liter|liters|litre|litres|ltr", ml: "ml|milliliter|milliliters|millilitre|millilitres", tsp: "tsp|teaspoon|teaspoons",
+    tbsp: "tbsp|tablespoon|tablespoons", "fl oz": "fl oz|floz|fluid ounce|fluid ounces", cup: "cup|cups", pt: "pt|pint|pints", qt: "qt|quart|quarts", gal: "gal|gallon|gallons",
+    "km/h": "km/h|kmh|kph|km per hour|kilometers per hour|kilometres per hour", mph: "mph|miles per hour", "m/s": "m/s|meters per second|metres per second", kn: "kn|kt|knot|knots",
+    "°C": "c|°c|celsius|centigrade|degc|degrees celsius|degrees c", "°F": "f|°f|fahrenheit|degf|degrees fahrenheit|degrees f", K: "kelvin|kelvins",
+  })) for (const w of names.split("|")) UNIT_WORDS[w] = unit;
+  const kindOf = (u) => Object.keys(UNITS).find((k) => u in UNITS[k]);
+  function unitOf(w) { w = String(w || "").trim().replace(/^degrees? /, "degrees ").replace(/\.$/, ""); return UNIT_WORDS[w] || UNIT_WORDS[w.replace(/^degrees /, "")] || null; }
+  function convertUnits(v, from, to) {
+    const kind = kindOf(from);
+    if (kind !== "temperature") return (v * UNITS[kind][from][0]) / UNITS[kind][to][0];
+    const k = from === "°C" ? v + 273.15 : from === "°F" ? (v - 32) * 5 / 9 + 273.15 : v;
+    return to === "°C" ? k - 273.15 : to === "°F" ? (k - 273.15) * 9 / 5 + 32 : k;
+  }
+  function units(t) {
+    const m = t.replace(/(\d)\s*°\s*([cf])\b/g, "$1 °$2").match(/^(?:convert )?(-?\d+(?:[.,]\d+)?)\s*([a-z°'"/ ]+?)(?:\s+(\d+(?:\.\d+)?)\s*(?:in|inch|inches|"))?\s+(?:to|in|into|as|=)\s+([a-z°'"/ ]+?)\??$/);
+    if (!m) return null;
+    const from = unitOf(m[2]), to = unitOf(m[4]);
+    if (!from || !to || from === to || kindOf(from) !== kindOf(to)) return null;
+    let v = parseFloat(m[1].replace(",", "."));
+    if (m[3] != null) { if (from !== "ft") return null; v += parseFloat(m[3]) / 12; }      // "6 ft 2 in"
+    return isFinite(v) ? { type: "units", v, from, to } : null;
+  }
+
   // Currency, only for what Startpage's own converter doesn't answer ("100 euros", "50 quid in dollars").
   const CURRENCIES = { AUD: "Australian dollar", BRL: "Brazilian real", CAD: "Canadian dollar", CHF: "Swiss franc", CNY: "Chinese yuan", CZK: "Czech koruna", DKK: "Danish krone",
     EUR: "Euro", GBP: "British pound", HKD: "Hong Kong dollar", HUF: "Hungarian forint", IDR: "Indonesian rupiah", ILS: "Israeli shekel", INR: "Indian rupee", ISK: "Icelandic króna",
@@ -322,18 +358,18 @@
   // The words the cards listen for, to fix misspelt ones (see "typos in keywords"): the detectors' own words, the
   // currency words and the language names.
   let quickVocab = null;
-  const vocab = () => quickVocab || (quickVocab = new Set((/*VOCAB*/"timer countdown pomodoro minute minutes hour hours second seconds flip toss coin heads tails roll dice random number generator integer between pick speed test speedtest internet wifi network broadband connection bandwidth download upload measure check fast track tracking trace parcel package shipment delivery purolator fedex usps canada post colour color picker convert translate translation"/*/VOCAB*/ +
+  const vocab = () => quickVocab || (quickVocab = new Set((/*VOCAB*/"timer countdown pomodoro minute minutes hour hours second seconds flip toss coin heads tails roll dice random number generator integer between pick speed test speedtest internet wifi network broadband connection bandwidth download upload measure check fast track tracking trace parcel package shipment delivery purolator fedex usps canada post colour color picker convert translate translation meter meters metre metres kilometer kilometers kilometre kilometres centimeter centimeters millimeter millimeters inch inches feet foot yard yards mile miles kilogram kilograms gram grams ounce ounces pound pounds stone liter liters litre litres milliliter milliliters gallon gallons quart quarts pint pints teaspoon teaspoons tablespoon tablespoons celsius fahrenheit kelvin knots"/*/VOCAB*/ +
     " " + Object.keys(CUR_WORDS).join(" ") + " " + Object.keys(LANGS).join(" ")).split(/\s+/).filter((w) => /^[a-z]{3,}$/.test(w))));
   function detect(raw) {
     const t = raw.toLowerCase().replace(/\s+/g, " ").trim(), s = settings();
     if (!t || t.split(" ").length > 9) return null;
-    const find = (r, x) => parcel(r, x) || colour(x) || random(x) || speedTest(x) || timer(x) || currency(x) || translation(r);
+    const find = (r, x) => parcel(r, x) || colour(x) || random(x) || speedTest(x) || timer(x) || units(x) || currency(x) || translation(r);
     let hit = find(raw, t);
     if (!hit) { const f = fixWords(t, vocab()); if (f && (hit = find(f, f))) hit.fixed = f; }    // a misspelt keyword
     if (!hit) return null;
-    const on = { parcel: s.parcel, colour: s.colour, random: s.random, timer: s.timer, currency: s.currency, speed: s.speed, translate: s.translate }[hit.type];
+    const on = { parcel: s.parcel, colour: s.colour, random: s.random, timer: s.timer, units: s.units, currency: s.currency, speed: s.speed, translate: s.translate }[hit.type];
     if (!on) return null;
-    if ((hit.type === "timer" || hit.type === "currency") && startpageAnswered()) return null;
+    if ((hit.type === "timer" || hit.type === "currency" || hit.type === "units") && startpageAnswered()) return null;
     return hit;
   }
 
@@ -381,6 +417,7 @@ select option { background: var(--sp-surface, Canvas); color: var(--sp-ink, Canv
 .val { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .val b { font: 600 11px var(--sp-font, sans-serif); letter-spacing: .06em; color: var(--mut); }
 .val code { font: 14px var(--sp-mono, Consolas, monospace); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 400px) { .cgrid { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; } .sw { width: 72px; height: 72px; font-size: 18px; } .val code { font-size: 12.5px; white-space: normal; overflow-wrap: anywhere; } }
 /* random */
 .coin { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; font: 700 28px var(--sp-font, sans-serif); color: #1a1406; background: radial-gradient(circle at 35% 30%, #ffe9a8, #e0a92e 70%); box-shadow: inset 0 0 0 3px rgba(0,0,0,.12); }
 .coin.flip { animation: flip .5s ease-out; }
@@ -442,6 +479,7 @@ select option { background: var(--sp-surface, Canvas); color: var(--sp-ink, Canv
     parcel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>',
     colour: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8l-.4-.9c-.5-1 .2-2.3 1.4-2.3H17a4 4 0 0 0 4-4c0-5-4-9-9-9Z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>',
     random: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>',
+    units: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10.5 8v4M14.5 8v3M18.5 8v4"/></svg>',
     currency: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>',
     translate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h10M8 3v2M5 5c.6 3.4 2.8 6.2 6 7.6M11 5c-.5 3.6-2.6 6.6-7 8.6"/><path d="m12 21 4.5-10 4.5 10M13.6 17.5h5.8"/></svg>',
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
@@ -492,7 +530,7 @@ select option { background: var(--sp-surface, Canvas); color: var(--sp-ink, Canv
   let cleanup = null;
   function remove() { if (cleanup) { cleanup(); cleanup = null; } if (host) { host.remove(); host = null; } }
 
-  const TITLES = { timer: "Timer", parcel: "Track a parcel", colour: "Colour", currency: "Currency", random: "Random", speed: "Internet speed", suggest: "Did you mean", translate: "Translate" };
+  const TITLES = { timer: "Timer", parcel: "Track a parcel", colour: "Colour", currency: "Currency", random: "Random", speed: "Internet speed", units: "Units", suggest: "Did you mean", translate: "Translate" };
   function shell(hit, title) {
     if (cleanup) { cleanup(); cleanup = null; }
     card().classList.remove("done");
@@ -511,7 +549,7 @@ select option { background: var(--sp-surface, Canvas); color: var(--sp-ink, Canv
   function wireOptions() {
     const btn = root.querySelector(".gear"), box = root.querySelector(".opts"), s = settings();
     box.innerHTML = [["timer", "Timer (“5 minute timer”)"], ["sound", "Alarm sound when a timer ends"], ["parcel", "Parcel tracking buttons"], ["colour", "Colour preview"],
-      ["random", "Coin flip, dice, random number"], ["currency", "Currency (when " + SITE + " has no converter)"],
+      ["random", "Coin flip, dice, random number"], ["currency", "Currency (when " + SITE + " has no converter)"], ["units", "Units (“5 km in miles”, “350 f to c”)"],
       ["speed", "Internet speed test (runs only when you click Start)"], ["gauge", "…with a speedometer"],
       ["suggest", "“Did you mean” when a search finds almost nothing"]].concat(SP ? [
       ["translate", "Translation searches → Startpage's translator"], ["translateAuto", "…straight away when the search is clear (otherwise a button)"]] : []).map(([k, l]) =>
@@ -766,6 +804,31 @@ select option { background: var(--sp-surface, Canvas); color: var(--sp-ink, Canv
     });
   }
   const money = (v) => { try { return Number.isInteger(v) ? v.toLocaleString() : v.toLocaleString(undefined, { maximumFractionDigits: v >= 100 ? 2 : v >= 1 ? 4 : 6, minimumFractionDigits: v >= 100 ? 2 : 0 }); } catch (e) { return String(v); } };
+  const num = (v) => { const a = Math.abs(v); try { return v.toLocaleString(undefined, { maximumFractionDigits: a >= 1000 ? 1 : a >= 100 ? 2 : a >= 1 ? 3 : 5 }); } catch (e) { return String(v); } };
+  function showUnits(hit) {
+    const body = shell(hit, TITLES.units), kind = kindOf(hit.from);
+    const opts = (sel) => Object.entries(UNITS[kind]).map(([u, [, name]]) => '<option value="' + esc(u) + '"' + (u === sel ? " selected" : "") + ">" + esc(u) + " · " + esc(name) + "</option>").join("");
+    body.innerHTML = '<div class="muted line1"></div><div class="big line2" aria-live="polite"></div><div class="muted line3"></div>' +
+      '<div class="conv"><div class="side"><input type="number" class="a1" aria-label="Amount" step="any"><select class="c1" aria-label="From">' + opts(hit.from) + "</select></div>" +
+      '<button class="icon swap" type="button" title="Swap" aria-label="Swap units">' + ICON.swap + "</button>" +
+      '<div class="side"><input type="number" class="a2" aria-label="Converted amount" step="any"><select class="c2" aria-label="To">' + opts(hit.to) + "</select></div></div>";
+    const q = (c) => body.querySelector(c);
+    const paint = (side) => {
+      const f = q(".c1").value, t = q(".c2").value;
+      if (side === 2) { const b = parseFloat(q(".a2").value); if (isFinite(b)) q(".a1").value = +convertUnits(b, t, f).toPrecision(10); }
+      const a = parseFloat(q(".a1").value), r = isFinite(a) ? convertUnits(a, f, t) : NaN;
+      if (side !== 2) q(".a2").value = isFinite(r) ? +r.toPrecision(10) : "";
+      q(".line1").textContent = isFinite(a) ? num(a) + " " + UNITS[kind][f][1] + " equals" : "";
+      q(".line2").textContent = isFinite(r) ? num(r) + " " + t : "–";
+      // feet: also in feet and inches
+      q(".line3").textContent = t === "ft" && isFinite(r) && r > 0 ? Math.floor(r) + " ft " + num(Math.round((r - Math.floor(r)) * 12 * 10) / 10) + " in" : "";
+    };
+    q(".a1").value = +hit.v.toPrecision(10);
+    q(".a1").addEventListener("input", () => paint(1)); q(".a2").addEventListener("input", () => paint(2));
+    q(".c1").addEventListener("change", () => paint(1)); q(".c2").addEventListener("change", () => paint(1));
+    q(".swap").addEventListener("click", () => { const x = q(".c1").value; q(".c1").value = q(".c2").value; q(".c2").value = x; paint(1); });
+    paint(1);
+  }
   function showCurrency(hit) {
     const body = shell(hit, "Currency");
     body.innerHTML = '<p class="muted">Loading today’s rates…</p>';
@@ -811,7 +874,7 @@ select option { background: var(--sp-surface, Canvas); color: var(--sp-ink, Canv
     if (!again && hit.type === "translate" && hit.sure && !hit.fixed && s.translateAuto && canAutoTranslate(getQuery()) && toTranslator(hit, getQuery())) return;
     if (!mount()) return;
     current = hit;
-    ({ parcel: showParcel, colour: showColour, random: showRandom, timer: showTimer, currency: showCurrency, speed: showSpeed, suggest: showSuggest, translate: showTranslate })[hit.type](hit);
+    ({ parcel: showParcel, colour: showColour, random: showRandom, timer: showTimer, currency: showCurrency, units: showUnits, speed: showSpeed, suggest: showSuggest, translate: showTranslate })[hit.type](hit);
     // Startpage draws its own converter/timer a moment after the page loads; if one turns up, this card goes.
     if (hit.type === "timer" || hit.type === "currency") [600, 1500, 3500].forEach((ms) => setTimeout(() => { if (current === hit && startpageAnswered()) { current = null; remove(); } }, ms));
   }
