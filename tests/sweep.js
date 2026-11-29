@@ -90,6 +90,8 @@ const SX_VIEWS = [
   { name: "sx-result-menu", url: () => SX_URL("why is the sky blue"), wait: 2000, hosts: ["#spt-ui"], act: (p) => p.evaluate(() => document.querySelector("#urls .result span[style*='float']").shadowRoot.querySelector("button").click()),
     esc: (p) => p.evaluate(() => !document.getElementById("spt-ui").shadowRoot.querySelector(".menu").hidden) },
   { name: "sx-images", url: () => SX_URL("husky", "images"), wait: 2200, hosts: [] },
+  { name: "sx-images-filter", url: () => SX_URL("husky", "images"), wait: 2200, hosts: [], act: (p) => p.evaluate(() => document.querySelector('.spt-img-filters button[data-f="tall"]').click()) },
+  { name: "sx-videos", url: () => SX_URL("rust", "videos"), wait: 2200, hosts: [] },
   { name: "sx-did-you-mean", url: () => SX_URL("javscript closures"), wait: 2200, hosts: ["#sp-quick-widget"] },
 ];
 (async () => {

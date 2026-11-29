@@ -18,3 +18,7 @@ engines:
     engine: blackout_test_images
     shortcut: bti
     disabled: false
+  - name: blackouttestvideos
+    engine: blackout_test_videos
+    shortcut: btv
+    disabled: false

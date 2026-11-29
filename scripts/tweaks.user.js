@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tweaks for Startpage
 // @namespace    blackout-for-startpage/tweaks
-// @version      1.4.0
+// @version      1.5.0
 // @license      MIT
 // @homepageURL  https://github.com/astqh/blackout-for-startpage
 // @supportURL   https://github.com/astqh/blackout-for-startpage/issues
@@ -42,7 +42,7 @@
   const RESULT = SP ? ".w-gl > .result" : ':is(#urls > .result, #urls > [class*="template_group_"] > .result):not(.result-images)';
   const own = (a) => (SP ? /(^|\.)startpage\.com$/i.test(a.hostname) : a.hostname === location.hostname);
 
-  const DEFAULTS = { sameTab: true, noAdblockBanner: true, noPrivateBadge: true, tools: true, keys: true, anonInline: false, images: true, imgDirect: false, cleanLinks: true };
+  const DEFAULTS = { sameTab: true, noAdblockBanner: true, noPrivateBadge: true, tools: true, keys: true, anonInline: false, images: true, imgDirect: false, videos: true, cleanLinks: true };
   const S = Object.assign({}, DEFAULTS, GM_getValue("settings", {}));
   const save = () => GM_setValue("settings", S);
   const SITES = Object.assign({ hidden: [], pinned: [] }, GM_getValue("sites", {}));
@@ -271,6 +271,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; borde
       if (live) dots(r, pin);
     }
     flag(gl, "data-spt-pins", pins > 0);
+    if (!SP) for (const box of document.querySelectorAll(".spt-img")) { imgSiteRules(box); imgFilters(box); }   // site rules changed
     if (live) hiddenNote(gl, hidden, sites);
   }
 
@@ -600,6 +601,15 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
 .spt-img > article.result-images .title, .spt-img > article.result-images .source { position: static !important; width: auto !important; }
 .spt-img > article.result-images .title { display: block !important; margin: 7px 2px 0 !important; padding: 0 !important; font-size: 13px !important; line-height: 1.3 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; color: var(--sp-ink, inherit) !important; }
 .spt-img > article.result-images .source { display: block !important; margin: 1px 2px 0 !important; padding: 0 !important; font-size: 11.5px !important; line-height: 1.3 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; color: var(--sp-muted, inherit) !important; opacity: .85; }
+.spt-img > article.result-images[data-spt-hide], .spt-img[data-spt-filter] > article.result-images:not([data-spt-pass]) { display: none !important; }
+.spt-img > article.result-images[data-spt-pin] { order: -1; }
+.spt-img-filters { flex-basis: 100%; order: -3; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 2px; }
+.spt-img-filters button { all: unset; cursor: pointer; padding: 5px 13px; border-radius: 999px; font: 600 13px/1.2 var(--sp-font, system-ui, sans-serif); color: var(--sp-ink-2, inherit);
+  box-shadow: inset 0 0 0 1px var(--sp-line-strong, rgba(127,127,127,.4)); }
+.spt-img-filters button:hover { box-shadow: inset 0 0 0 1px var(--sp-accent, #3f51c8); }
+.spt-img-filters button[aria-pressed="true"] { background: var(--sp-accent, #3f51c8); color: var(--sp-bg, #fff); box-shadow: none; }
+.spt-img-filters button:focus-visible { outline: 2px solid var(--sp-accent, #3f51c8); outline-offset: 2px; }
+.spt-img-filters .n { font-weight: 400; opacity: .75; margin-left: 5px; }
 .spt-img-note { flex-basis: 100%; order: 99; font-size: 12.5px; color: var(--sp-muted, inherit); opacity: .9; }
 @media (max-width: 600px) { .spt-img { --spt-row: 128px; gap: 12px 6px !important; } .spt-img > article.result-images { max-width: none !important; } }`;
   const IMG_RESULT = "article.result-images";
@@ -704,9 +714,97 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
       if (!sharpObserver) sharpObserver = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { sharpObserver.unobserve(e.target); const a = e.target.closest(IMG_RESULT); const t = e.target; if (t.complete) sharpen(a); else t.addEventListener("load", () => sharpen(a), { once: true }); } }), { rootMargin: "400px 0px" });
       for (const a of items) { const t = a.querySelector("img.image_thumbnail"); if (t && !a.hasAttribute("data-spt-dup")) sharpObserver.observe(t); }
     }
+    for (const box of document.querySelectorAll(".spt-img")) { imgSiteRules(box); imgFilters(box); }
     if (containers.size && !document.getElementById("spt-img-css")) { const st = document.createElement("style"); st.id = "spt-img-css"; st.textContent = IMG_CSS; document.documentElement.append(st); }
   }
   const getQueryText = () => { const q = document.querySelector("#q"); return (q && q.value) || new URLSearchParams(location.search).get("q") || ""; };
+  // Filters above the pictures: Large (2 megapixels or more), Wide, Tall, Square (by the picture's own size)
+  const IMG_FILTERS = [["", "All"], ["large", "Large"], ["wide", "Wide"], ["tall", "Tall"], ["square", "Square"]];
+  function imgKinds(a) {
+    const z = imgSize(a);
+    if (!z) return [];
+    const ar = z.w / z.h;
+    return [z.w * z.h >= 2e6 ? "large" : "", ar >= 1.3 ? "wide" : ar <= 0.8 ? "tall" : "square"].filter(Boolean);
+  }
+  function imgFilters(box) {
+    if (box.id !== "urls") return;                             // the Images tab, not pictures mixed into web results
+    let bar = box.querySelector(":scope > .spt-img-filters");
+    const shown = Array.from(box.querySelectorAll(":scope > article.result-images:not([data-spt-dup]):not([data-spt-hide])"));
+    if (!bar) {
+      bar = document.createElement("div"); bar.className = "spt-img-filters"; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Show pictures");
+      bar.addEventListener("click", (e) => {
+        const b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.f) box.setAttribute("data-spt-filter", b.dataset.f); else box.removeAttribute("data-spt-filter");
+        imgFilters(box);
+        const again = bar.querySelector('[data-f="' + b.dataset.f + '"]'); if (again) again.focus();
+      });
+      box.prepend(bar);
+    }
+    const f = box.getAttribute("data-spt-filter") || "";
+    for (const a of shown) flag(a, "data-spt-pass", !f || imgKinds(a).includes(f));
+    const count = (k) => (k ? shown.filter((a) => imgKinds(a).includes(k)).length : shown.length);
+    const html = IMG_FILTERS.filter(([k]) => !k || count(k)).map(([k, label]) => '<button type="button" data-f="' + k + '" aria-pressed="' + (k === f) + '">' + label + '<span class="n">' + count(k) + "</span></button>").join("");
+    if (bar.innerHTML !== html) bar.innerHTML = html;          // only when something changed (the page watcher calls this often)
+  }
+  // your hidden and pinned sites (⋮ menu, "Hidden and pinned sites") count for pictures too, by the picture's site
+  function imgSiteRules(box) {
+    for (const a of box.querySelectorAll(":scope > " + IMG_RESULT)) {
+      const host = ((a.querySelector(".source") || {}).textContent || "").trim().toLowerCase();
+      const pin = !!host && !!ruleFor(SITES.pinned, host), hide = !pin && !!host && !!ruleFor(SITES.hidden, host);
+      flag(a, "data-spt-pin", pin); flag(a, "data-spt-hide", hide);
+    }
+  }
+
+  // ---------------------------------------------------------------- video results (SearXNG)
+  // SearXNG lists videos like web results with a small thumbnail at the side, and the same video can come three times
+  // (youtube.com, youtu.be, a Piped or Invidious mirror). Here: a grid of 16:9 thumbnails with the length on them, a
+  // two-line title, the site and a short description, and each video once.
+  const VID_CSS = `
+#urls.spt-vid, #urls.spt-vid[data-spt-pins] { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)) !important; gap: 24px 16px !important; align-items: start; }
+.spt-vid > article.result-videos { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; position: relative; min-width: 0; }
+.spt-vid > article.result-videos[data-spt-dup] { display: none !important; }
+.spt-vid > article.result-videos .result_inner { display: flex !important; flex-direction: column; }
+.spt-vid > article.result-videos .thumbnail_link { order: -1; display: block !important; position: relative !important; float: none !important; width: 100% !important; height: auto !important; aspect-ratio: 16 / 9; margin: 0 0 9px !important; padding: 0 !important; border-radius: 12px; overflow: hidden; background: rgba(127,127,127,.15); }
+.spt-vid > article.result-videos img.thumbnail_bg { display: none !important; }
+.spt-vid > article.result-videos img.thumbnail { display: block !important; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; margin: 0 !important; object-fit: cover !important; border-radius: 0 !important; }
+.spt-vid > article.result-videos .thumbnail_length { position: absolute !important; right: 8px !important; bottom: 8px !important; left: auto !important; top: auto !important; margin: 0 !important; padding: 2px 7px !important; border-radius: 6px !important;
+  background: rgba(0,0,0,.78) !important; color: #fff !important; font: 600 12px/1.4 var(--sp-font, system-ui, sans-serif) !important; }
+.spt-vid > article.result-videos h3 { order: 1; margin: 0 0 4px !important; font-size: 15.5px !important; line-height: 1.3 !important; display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.spt-vid > article.result-videos h3 a { font-size: inherit !important; }
+.spt-vid > article.result-videos a.url_header { order: 2; margin: 0 0 3px !important; font-size: 12.5px !important; }
+.spt-vid > article.result-videos .url_wrapper, .spt-vid > article.result-videos .url_wrapper * { font-size: 12.5px !important; }
+.spt-vid > article.result-videos .url_o2, .spt-vid > article.result-videos .favicon { display: none !important; }
+.spt-vid > article.result-videos .published_date, .spt-vid > article.result-videos .result_author, .spt-vid > article.result-videos .result_views { order: 3; font-size: 12px !important; }
+.spt-vid > article.result-videos p.content { order: 4; margin: 0 !important; font-size: 13px !important; line-height: 1.35 !important; display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.spt-vid > article.result-videos .engines, .spt-vid > article.result-videos .break, .spt-vid > article.result-videos .altlink, .spt-vid > article.result-videos .embedded-video { display: none !important; }
+.spt-vid > article.result-videos .result_inner > span[style*="float"] { position: absolute !important; float: none !important; top: 6px; right: 6px; z-index: 2; margin: 0 !important; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; }
+.spt-vid-note { grid-column: 1 / -1; order: 99; margin: 0; font-size: 12.5px; color: var(--sp-muted, inherit); opacity: .9; }
+@media (max-width: 600px) { #urls.spt-vid { padding: 0 8px !important; } }`;
+  // the same video: its YouTube id (youtube.com, youtu.be, Piped, Invidious), else its address without the query
+  function videoKey(a) {
+    const h = (a.querySelector("h3 a[href]") || a.querySelector("a.url_header") || {}).href || "";
+    const y = /(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/)([\w-]{11})(?![\w-])/.exec(h);
+    if (y) return "yt:" + y[1];
+    try { const u = new URL(h); return "u:" + u.host.replace(/^www\./, "") + u.pathname.replace(/\/$/, ""); } catch (e) { return ""; }
+  }
+  function videoResults() {
+    if (SP || !S.videos) return;
+    const box = document.querySelector("#urls");
+    const items = box ? Array.from(box.querySelectorAll(":scope > article.result-videos")) : [];
+    if (items.length < 2) return;
+    if (!box.classList.contains("spt-vid")) {
+      box.classList.add("spt-vid");
+      if (!document.getElementById("spt-vid-css")) { const st = document.createElement("style"); st.id = "spt-vid-css"; st.textContent = VID_CSS; document.documentElement.append(st); }
+    }
+    const seen = new Set();
+    for (const a of items) { const k = videoKey(a); flag(a, "data-spt-dup", !!k && seen.has(k)); if (k) seen.add(k); }
+    const n = box.querySelectorAll(":scope > article.result-videos[data-spt-dup]").length;
+    let note = box.querySelector(":scope > .spt-vid-note");
+    if (!n) { if (note) note.remove(); return; }
+    if (!note) { note = document.createElement("p"); note.className = "spt-vid-note"; box.append(note); }
+    const text = n === 1 ? "1 copy of a video already shown was left out." : n + " copies of videos already shown were left out.";
+    if (note && note.textContent !== text) note.textContent = text;
+  }
 
   // ---------------------------------------------------------------- start
   const onReady = () => {
@@ -714,11 +812,11 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
     hideBanner(document.body);
     cleanLinks();
     if (S.tools) apply();                      // attributes only (pinned, hidden) so nothing flashes
-    imageResults();
+    imageResults(); videoResults();
     let queued = false;
     new MutationObserver(() => {
       if (queued) return; queued = true;
-      requestAnimationFrame(() => { queued = false; addCss(); hideBanner(document.body); cleanLinks(); if (S.tools) apply(); imageResults(); });
+      requestAnimationFrame(() => { queued = false; addCss(); hideBanner(document.body); cleanLinks(); if (S.tools) apply(); imageResults(); videoResults(); });
     }).observe(document.body, { childList: true, subtree: true });
     // ⋮ buttons go in once Startpage has finished building the page (adding them earlier makes it rebuild)
     const goLive = () => setTimeout(() => { live = true; if (S.tools) { window.dispatchEvent(new CustomEvent("sp-ai:ping")); apply(); } }, 300);
@@ -736,9 +834,10 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
     cleanLinks: "Take tracking tags (utm_source, fbclid…) off result links",
     images: "Image results: bigger, sharper, no duplicates, better order",
     imgDirect: "…sharper previews from the sites themselves when this instance doesn't pass pictures through itself",
+    videos: "Video results: a grid of large thumbnails, each video once",
   };
   if (!SP) for (const k of ["noAdblockBanner", "noPrivateBadge", "anonInline"]) delete LABELS[k];   // Startpage's own page parts
-  else for (const k of ["images", "imgDirect"]) delete LABELS[k];                                    // SearXNG's
+  else for (const k of ["images", "imgDirect", "videos"]) delete LABELS[k];                                    // SearXNG's
   Object.keys(LABELS).forEach((k) => GM_registerMenuCommand((S[k] ? "✓ " : "✗ ") + LABELS[k] + " (click to switch, then reload)", () => { S[k] = !S[k]; save(); location.reload(); }));
   GM_registerMenuCommand("Hidden and pinned sites…", () => openSites());
 })();
