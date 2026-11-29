@@ -74,6 +74,14 @@ const { check, done } = reporter();
   const t0 = Date.now(); let first = 0;
   for (; Date.now() - t0 < 8000; ) { if (/Rayleigh/.test(await IAtext(page))) { first = await page.evaluate(() => Math.round(performance.now() - performance.timing.loadEventEnd + performance.timing.navigationStart)); break; } await page.waitForTimeout(10); }
   check("instant answer: on SearXNG the answer starts without the 0.4 s wait", first > 0 && first < 400, first + " ms after the page finished loading");
+  // clean links and tab keys on SearXNG
+  await page.goto(BASE + "/search?q=why+is+the+sky+blue"); await page.waitForTimeout(1500);
+  const links = await page.evaluate(() => Array.from(document.querySelectorAll("#urls .result"))[2].querySelectorAll("a[href]").length ? Array.from(Array.from(document.querySelectorAll("#urls .result"))[2].querySelectorAll("a[href]")).map((a) => a.getAttribute("href")).filter((h) => /^https:\/\/github\.com/.test(h)) : []);
+  check("clean links: tracking tags taken off SearXNG result links", links.length > 0 && links.every((h) => h === "https://github.com/wiki/3?id=7&lang=en"), links.join(" | "));
+  await page.evaluate(() => document.activeElement.blur());
+  await Promise.all([page.waitForNavigation({ timeout: 5000 }).catch(() => null), (async () => { await page.keyboard.press("g"); await page.keyboard.press("i"); })()]);
+  await page.waitForTimeout(800);
+  check("tab keys: g then i opens SearXNG's Images category", await page.evaluate(() => document.querySelectorAll("#urls article.result-images").length > 0), page.url());
   // misspelt keywords and "Did you mean" on SearXNG
   await page.goto(BASE + "/search?q=5+minut+timer"); await page.waitForTimeout(1800);
   check("typo: “5 minut timer” → Timer card for “5 minute timer”, inside #urls", await page.evaluate(() => { const h = document.getElementById("sp-quick-widget"); return !!h && h.parentElement.id === "urls" && /Timer · for “5 minute timer”/.test(h.shadowRoot.querySelector("h2").textContent); }));

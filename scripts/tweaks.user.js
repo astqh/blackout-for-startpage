@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tweaks for Startpage
 // @namespace    blackout-for-startpage/tweaks
-// @version      1.3.0
+// @version      1.4.0
 // @license      MIT
 // @homepageURL  https://github.com/astqh/blackout-for-startpage
 // @supportURL   https://github.com/astqh/blackout-for-startpage/issues
@@ -42,7 +42,7 @@
   const RESULT = SP ? ".w-gl > .result" : ':is(#urls > .result, #urls > [class*="template_group_"] > .result):not(.result-images)';
   const own = (a) => (SP ? /(^|\.)startpage\.com$/i.test(a.hostname) : a.hostname === location.hostname);
 
-  const DEFAULTS = { sameTab: true, noAdblockBanner: true, noPrivateBadge: true, tools: true, keys: true, anonInline: false, images: true, imgDirect: false };
+  const DEFAULTS = { sameTab: true, noAdblockBanner: true, noPrivateBadge: true, tools: true, keys: true, anonInline: false, images: true, imgDirect: false, cleanLinks: true };
   const S = Object.assign({}, DEFAULTS, GM_getValue("settings", {}));
   const save = () => GM_setValue("settings", S);
   const SITES = Object.assign({ hidden: [], pinned: [] }, GM_getValue("sites", {}));
@@ -231,6 +231,28 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; borde
     if (SP ? gl.nextElementSibling !== note.host : gl.lastElementChild !== note.host) { if (SP) gl.after(note.host); else gl.append(note.host); }
   }
 
+  // ---- clean links: result addresses sometimes carry tracking tags for the site's statistics (utm_source, fbclid,
+  //      gclid, srsltid…). They come off the link, so opening or copying it doesn't pass them on; nothing else changes.
+  const TRACKING = /^(utm_[a-z_]+|fbclid|gclid|gclsrc|dclid|gbraid|wbraid|msclkid|mc_cid|mc_eid|igshid|yclid|_hsenc|_hsmi|mkt_tok|vero_id|oly_enc_id|oly_anon_id|twclid|ttclid|li_fat_id|srsltid)$/i;
+  function cleanUrl(href) {
+    try {
+      const u = new URL(href);
+      const parts = u.search.slice(1).split("&").filter(Boolean), keep = parts.filter((p) => !TRACKING.test(decodeURIComponent(p.split("=")[0])));
+      if (keep.length === parts.length) return href;
+      u.search = keep.length ? "?" + keep.join("&") : "";
+      return u.href;
+    } catch (e) { return href; }
+  }
+  function cleanLinks() {
+    if (!S.cleanLinks) return;
+    for (const a of document.querySelectorAll((SP ? ".w-gl > .result" : "#urls .result") + " a[href]:not([data-spt-clean])")) {
+      a.setAttribute("data-spt-clean", "");
+      if (!/^https?:/i.test(a.href) || own(a)) continue;      // the search engine's own links (Anonymous View, image proxy) stay
+      const c = cleanUrl(a.href);
+      if (c !== a.href) a.setAttribute("href", c);
+    }
+  }
+
   // ---- apply the rules to the results on the page (cheap; runs again whenever the page changes)
   let live = false;                               // buttons are added only once Startpage has finished building the page
   function apply() {
@@ -381,7 +403,15 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
       '<button type="button" class="x" aria-label="Close">' + ICON.close + "</button></div>" + html + "</div>";
     const close = () => { ov.remove(); if (back && back.focus) back.focus({ preventScroll: true }); };
     ov.addEventListener("click", (e) => { if (e.target === ov || e.target.closest(".x")) close(); });
-    ov.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); close(); } });
+    ov.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Escape") { e.preventDefault(); close(); return; }
+      if (e.key !== "Tab") return;                              // Tab stays inside the panel while it's open
+      const f = Array.from(ov.querySelectorAll("button, input, select, textarea, a[href]")).filter((x) => !x.disabled && x.getClientRects().length);
+      const first = f[0], last = f[f.length - 1], cur = u.root.activeElement;
+      if (e.shiftKey && (cur === first || !ov.contains(cur))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (cur === last || !ov.contains(cur))) { e.preventDefault(); first.focus(); }
+    });
     u.root.append(ov);
     ov.querySelector(".x").focus();
     return ov;
@@ -393,7 +423,7 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
       [[k("j", "k"), "Next / previous result"], [k("Enter", "o"), "Open it"],
         [k("a"), SP ? "Open it in Anonymous View (Startpage visits the site for you)" : "Open it through your instance's proxy, or its archived copy"],
         [k("s"), "Summarize it (needs the Instant Answer script)"], [k("c"), "Copy its link"], [k("p"), "Pin its site to the top of your results"],
-        [k("h"), "Hide its site from your results"], [k("m"), "Open its ⋮ menu"], [k("/"), "Jump to the search box"], [k("Esc"), "Close, or clear the outline"], [k("?"), "This list"]]
+        [k("h"), "Hide its site from your results"], [k("m"), "Open its ⋮ menu"], [k("/"), "Jump to the search box"], [k("g", "i"), "Images tab (g then w, i, v or n: Web, Images, Videos, News)"], [k("Esc"), "Close, or clear the outline"], [k("?"), "This list"]]
         .map((row) => "<tr><td>" + row[0] + "</td><td>" + row[1] + "</td></tr>").join("") + "</table>");
   }
   function cleanSite(v) {
@@ -498,6 +528,25 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
     const first = list.findIndex((r) => r.getBoundingClientRect().bottom > 80);
     select(list[h >= 0 ? h : Math.max(0, first)]);
   }
+  // g then w / i / v / n: the Web, Images, Videos or News tab (on any results page, not just Web). SearXNG calls them
+  // general, images, videos and news.
+  const TABS = SP ? { w: ["web", "Web"], i: ["images", "Images"], v: ["video", "Videos"], n: ["news", "News"] }
+    : { w: ["general", "General"], i: ["images", "Images"], v: ["videos", "Videos"], n: ["news", "News"] };
+  let gAt = 0;
+  const tabLink = (name) => (SP ? document.querySelector(".vertical-link-" + name + " a[href], a.vertical-link-" + name + ", .vertical-link-" + name + " button, button.vertical-link-" + name)
+    : document.querySelector('#categories button[name="category_' + name + '"], #categories label[for="checkbox_' + name + '"]'));
+  document.addEventListener("keydown", (e) => {
+    if (!S.keys || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    const t = e.target;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable || (t.shadowRoot && t.shadowRoot.activeElement)) return;
+    if (e.key === "g") { gAt = Date.now(); return; }
+    const tab = gAt && Date.now() - gAt < 1500 && TABS[e.key];
+    gAt = 0;
+    if (!tab) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const el = tabLink(tab[0]);
+    if (el) el.click(); else toast("There's no " + tab[1] + " tab on this page.");
+  }, true);
   const KEYS = { Enter: "open", o: "open", a: "anon", s: "sum", c: "copy", p: "pin", h: "hide", m: "menu", ".": "menu", ":": "menu" };
   // SearXNG has hotkeys of its own on some of the same letters (c, h, o, p, and j / k in its vim mode); on SearXNG
   // these keys are taken first and SearXNG doesn't see the ones used here.
@@ -663,12 +712,13 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
   const onReady = () => {
     addCss();                                  // put back if the page removed it
     hideBanner(document.body);
+    cleanLinks();
     if (S.tools) apply();                      // attributes only (pinned, hidden) so nothing flashes
     imageResults();
     let queued = false;
     new MutationObserver(() => {
       if (queued) return; queued = true;
-      requestAnimationFrame(() => { queued = false; addCss(); hideBanner(document.body); if (S.tools) apply(); imageResults(); });
+      requestAnimationFrame(() => { queued = false; addCss(); hideBanner(document.body); cleanLinks(); if (S.tools) apply(); imageResults(); });
     }).observe(document.body, { childList: true, subtree: true });
     // ⋮ buttons go in once Startpage has finished building the page (adding them earlier makes it rebuild)
     const goLive = () => setTimeout(() => { live = true; if (S.tools) { window.dispatchEvent(new CustomEvent("sp-ai:ping")); apply(); } }, 300);
@@ -683,6 +733,7 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
     tools: SP ? "⋮ menu on results (summary, Anonymous View, pin, hide)" : "⋮ menu on results (summary, archived copy, pin, hide)",
     keys: "Keyboard keys (press ? on a results page)",
     anonInline: "Also show \"Visit in Anonymous View\" under each result",
+    cleanLinks: "Take tracking tags (utm_source, fbclid…) off result links",
     images: "Image results: bigger, sharper, no duplicates, better order",
     imgDirect: "…sharper previews from the sites themselves when this instance doesn't pass pictures through itself",
   };

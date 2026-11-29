@@ -9,4 +9,5 @@ def search(query, params):
     if MISSPELT & set(query.lower().split()):
         return []
     sites = ["en.wikipedia.org", "www.bbc.co.uk", "github.com", "example.org", "news.ycombinator.com", "developer.mozilla.org", "stackoverflow.com", "www.reddit.com"]
-    return [{"url": "https://%s/wiki/%d" % (s, i), "title": "%s on %s" % (query, s), "content": "A page about %s, result number %d from %s." % (query, i, s)} for i, s in enumerate(sites, 1)]
+    track = lambda i: "?id=7&utm_source=newsletter&fbclid=AbC123&lang=en" if i == 3 else ""   # a link with tracking tags
+    return [{"url": "https://%s/wiki/%d%s" % (s, i, track(i)), "title": "%s on %s" % (query, s), "content": "A page about %s, result number %d from %s." % (query, i, s)} for i, s in enumerate(sites, 1)]

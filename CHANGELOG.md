@@ -3,6 +3,40 @@
 Each release says which day's Startpage it was tested on. If something breaks, that date helps tell whether
 Startpage changed its page since.
 
+## 1.10.0 · 28 November 2026 (SearXNG)
+
+A full check of every part, then new features. Tested in Chromium with the scripts loaded the way Violentmonkey loads
+them, on sample Startpage pages, a SearXNG running on the test machine and priv.au: every view of every part at 1600, 768
+and 400 pixels wide, with the Blackout theme and without it in light and dark (`tests/sweep.js`).
+
+| Part | Version |
+|---|---|
+| Blackout theme | 1.2.2 |
+| Blackout theme for SearXNG | 1.0.2 |
+| Tweaks | 1.4.0 |
+| Home widgets | 1.3.1 |
+| Instant Answer | 2.7.2 |
+| F1 card | 1.4.1 |
+| Quick answers | 1.5.0 |
+
+Found and fixed by the check:
+
+- Esc now leaves Customize on the home page (first closing Look if it's open), also when the focus is on the page.
+- In the "Hidden and pinned sites" and "Keyboard keys" panels, Tab stays inside the panel; it used to move to the page
+  behind it, and then Esc no longer closed the panel.
+- On narrow screens the colour card no longer cuts its RGB and HSL values short.
+- Esc closes Instant Answer's ⋯ menu also when the focus has moved away from it.
+
+New:
+
+- **Clean links**: tracking tags (`utm_source`, `fbclid`, `gclid`, `srsltid` and the like) come off result links, so
+  opening or copying a result doesn't pass them on. The rest of the address stays as it was. Switch in the
+  Violentmonkey menu.
+- **Units** quick answer, all on your computer: `5 km in miles`, `180 lb to kg`, `350 f to c`, `6 ft 2 in to cm`,
+  `100 kmh in mph`, `2 cups in ml` (length, weight, volume, speed, temperature). Change the amount or the units in the
+  card; feet are also shown in feet and inches. Its own switch under ⚙.
+- **Tab keys**: `g` then `w`, `i`, `v` or `n` opens the Web, Images, Videos or News tab.
+
 ## 1.9.0 · 24 November 2026 (SearXNG)
 
 Image results on SearXNG. Tested in Chromium with the scripts loaded the way Violentmonkey loads them, on a SearXNG

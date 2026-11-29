@@ -30,11 +30,13 @@ SEARXNG_SETTINGS_PATH=../blackout-for-startpage/tests/searxng-settings.yml ../ve
 | File | What it checks |
 |---|---|
 | `diction.js` | Misspelt keywords (unit checks of the fixer, then the cards), "Did you mean", Instant Answer with misspelt questions |
+| `features.js` | Clean links, the unit converter, the tab keys |
 | `ia-unit.js` | Instant Answer's pure helpers: when it answers by itself, when a follow-up needs a search |
 | `sp.js` | Every part on sample Startpage pages: home widgets, ⋮ menu, keys, pin and hide, quick cards, Instant Answer |
 | `speed.js` | The speed test card and its speedometer (Cloudflare answered by a stand-in) |
 | `ia.js` | Instant Answer: prompts, interface at 1600 and 400 px with and without the theme, errors, Stop |
 | `ia-bench.js` | Requests and time to the first words for an answer, a reload, follow-ups and a summary (`--check` to assert) |
+| `sweep.js` | Every view of every part at 1600 / 768 / 400 px, theme on and off, light and dark: screenshots and contact sheets in `shots/sweep/`, plus overflow, overlaps, names, contrast, focus rings, Esc, page errors (`quick` for a shorter run) |
 | `ui-audit.js`, `other-audit.js` | Screenshots into `tests/shots/` plus overflow, unnamed controls and faint text |
 | `harness.js` | Everything on the local SearXNG: theme, home, ⋮ menu, keys, quick cards, Instant Answer and its allow step, typos, Did you mean |
 | `sx-align.js`, `sx-ui.js` | SearXNG: boxes line up with the results; Instant Answer's interface with and without the theme |
