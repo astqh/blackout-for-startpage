@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tweaks for Startpage
 // @namespace    blackout-for-startpage/tweaks
-// @version      1.5.0
+// @version      1.5.1
 // @license      MIT
 // @homepageURL  https://github.com/astqh/blackout-for-startpage
 // @supportURL   https://github.com/astqh/blackout-for-startpage/issues

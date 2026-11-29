@@ -3,6 +3,22 @@
 Each release says which day's Startpage it was tested on. If something breaks, that date helps tell whether
 Startpage changed its page since.
 
+## 1.10.1 · 29 November 2026 (SearXNG)
+
+One fix from the full check (`tests/sweep.js`, all 1176 views and checks), tested on sample Startpage pages, a SearXNG
+running on the test machine and priv.au.
+
+| Part | Version |
+|---|---|
+| Tweaks | 1.5.1 |
+| Home widgets | 1.3.2 |
+| Instant Answer | 2.7.3 |
+| Quick answers | 1.5.1 |
+
+- Without the theme, with the computer set to dark: Instant Answer's settings and conversation panels were white with
+  pale grey text, and the home page's Customize link was pale grey on white. The parts now check what's actually
+  painted behind the page (not just the system setting), and their panels follow the page's light or dark.
+
 ## 1.10.0 · 28 November 2026 (SearXNG)
 
 A full check of every part, then new features. Tested in Chromium with the scripts loaded the way Violentmonkey loads
@@ -26,9 +42,6 @@ Found and fixed by the check:
   behind it, and then Esc no longer closed the panel.
 - On narrow screens the colour card no longer cuts its RGB and HSL values short.
 - Esc closes Instant Answer's ⋯ menu also when the focus has moved away from it.
-- Without the theme, with the computer set to dark: Instant Answer's settings and conversation panels were white with
-  pale grey text, and the home page's Customize link was pale grey on white. The parts now check what's actually
-  painted behind the page (not just the system setting), and their panels follow the page's light or dark.
 
 New:
 
