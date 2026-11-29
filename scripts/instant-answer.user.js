@@ -606,9 +606,9 @@
   // No box: A slim header, the first few lines of the answer fading out, and "Show more" to open the
   // rest (full answer, source chips, follow-up). One hairline underneath separates it from the real results.
   const CSS = `
-:host { all: initial; display: block; margin: 0 0 20px; color: inherit; color-scheme: inherit;
+:host { all: initial; display: block; margin: 0 0 20px; color: inherit; color-scheme: light;
   --acc: var(--sp-accent, #3f51c8); --mut: var(--sp-muted, #5f6368); --onacc: var(--sp-bg, #ffffff); }
-:host([data-dark]) { --acc: var(--sp-accent, #8ab4f8); --mut: var(--sp-muted, #9aa0a6); --onacc: var(--sp-bg, #202124); }
+:host([data-dark]) { color-scheme: dark; --acc: var(--sp-accent, #8ab4f8); --mut: var(--sp-muted, #9aa0a6); --onacc: var(--sp-bg, #202124); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .wrap { font: 15px/1.6 var(--sp-font, "Segoe UI", system-ui, sans-serif); color: var(--sp-ink, inherit); }
@@ -755,8 +755,8 @@ button.btn:hover { border-color: var(--acc); }
   }
   const focusBack = (el) => { if (el && el.isConnected && el.focus) el.focus({ preventScroll: true }); };
   const isDark = () => {
-    const c = (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) || []).map(Number);
-    return c.length < 3 || c[3] === 0 ? matchMedia("(prefers-color-scheme: dark)").matches : 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 128;
+    // body, then html, then any full-page wrapper; nothing painted means the browser canvas (dark only if the page asks)
+    return (() => { const rgb = (e) => (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || []).map(Number); for (const e of [document.body, document.documentElement, ...document.elementsFromPoint(innerWidth / 2, innerHeight - 2).reverse()]) { const c = rgb(e); if (c.length >= 3 && c[3] !== 0) return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 128; } const cs = getComputedStyle(document.documentElement).colorScheme || ""; return /dark/.test(cs) && (!/light/.test(cs) || matchMedia("(prefers-color-scheme: dark)").matches); })();
   };
 
   function mount() {
