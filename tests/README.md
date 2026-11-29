@@ -37,7 +37,7 @@ SEARXNG_SETTINGS_PATH=../blackout-for-startpage/tests/searxng-settings.yml ../ve
 | `speed.js` | The speed test card and its speedometer (Cloudflare answered by a stand-in) |
 | `ia.js` | Instant Answer: prompts, interface at 1600 and 400 px with and without the theme, errors, Stop |
 | `ia-bench.js` | Requests and time to the first words for an answer, a reload, follow-ups and a summary (`--check` to assert) |
-| `sweep.js` | Every view of every part at 1600 / 768 / 400 px, theme on and off, light and dark: screenshots and contact sheets in `shots/sweep/`, plus overflow, overlaps, names, contrast, focus rings, Esc, page errors (`quick` for a shorter run) |
+| `sweep.js` | Every view of every part at 1600 / 768 / 400 px, theme on and off, light and dark: screenshots and contact sheets in `shots/sweep/`, plus overflow, overlaps, names, contrast, focus rings, Esc, page errors (`quick` for a shorter run: 1600 and 400 px with the theme and without it in light, plus no theme in dark at 1600) |
 | `ui-audit.js`, `other-audit.js` | Screenshots into `tests/shots/` plus overflow, unnamed controls and faint text |
 | `harness.js` | Everything on the local SearXNG: theme, home, ⋮ menu, keys, quick cards, Instant Answer and its allow step, typos, Did you mean |
 | `sx-align.js`, `sx-ui.js` | SearXNG: boxes line up with the results; Instant Answer's interface with and without the theme |
