@@ -3,7 +3,7 @@
 // and automatic checks: nothing wider than the screen, our boxes not overlapping the page or each other, every
 // control named, no faint text, Tab reaches every control with a visible focus ring, Esc closes what's open, no page
 // errors. Startpage sample pages always; the SearXNG views when a SearXNG runs on 127.0.0.1:8888 and the scripts
-// support it. Usage: node tests/sweep.js [quick]   (quick: 1600 and 400 only, theme on and light)
+// support it. Usage: node tests/sweep.js [quick]   (quick: 1600 and 400, theme on and light; no theme + dark at 1600)
 const fs = require("fs"), path = require("path");
 const { initScript, launch, ai, reporter, IAsettings, src } = require("./lib");
 const { routeStartpage } = require("./sp-pages");
@@ -98,6 +98,7 @@ const SX_VIEWS = [
   const browser = await launch();
   const setups = [];
   for (const w of QUICK ? [1600, 400] : [1600, 768, 400]) for (const [theme, scheme] of QUICK ? [[true, "dark"], [false, "light"]] : [[true, "dark"], [false, "light"], [false, "dark"]]) setups.push({ w, theme, scheme });
+  if (QUICK) setups.push({ w: 1600, theme: false, scheme: "dark" }); // no theme, dark system setting: once, wide
   const sxUp = SX && await fetch("http://127.0.0.1:8888/").then((r) => r.ok).catch(() => false);
   const sheets = {};
   for (const su of setups) {
