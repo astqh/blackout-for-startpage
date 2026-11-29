@@ -126,7 +126,10 @@ const state = (p) => p.evaluate(() => {
     await q.goto("https://priv.au/"); await q.waitForTimeout(2000);
     await q.fill("#q", "golden retriever puppy"); await Promise.all([q.waitForNavigation(), q.press("#q", "Enter")]); await q.waitForTimeout(2500);
     await q.click("#categories button[name='category_images'], #categories label[for='checkbox_images']").catch(() => {});
-    await q.waitForTimeout(7000);
+    // wait for the pictures themselves (a live site: how fast they come varies), not a fixed time
+    await q.waitForFunction(() => { const t = Array.from(document.querySelectorAll("#urls article.result-images")).filter((a) => getComputedStyle(a).display !== "none").slice(0, 12).map((a) => a.querySelector("img.image_thumbnail"));
+      return document.querySelector(".spt-img") && t.length >= 12 && t.every((i) => i.complete && i.naturalHeight); }, null, { timeout: 25000, polling: 250 }).catch(() => {});
+    await q.waitForTimeout(1500);
     const lv = await q.evaluate(() => {
       const arts = Array.from(document.querySelectorAll("#urls article.result-images")), shown = arts.filter((a) => getComputedStyle(a).display !== "none");
       const top = shown.slice(0, 12);
@@ -135,7 +138,8 @@ const state = (p) => p.evaluate(() => {
         upgraded: arts.filter((a) => a.querySelector("img.image_thumbnail").dataset.sptSharp).length, h: Math.round(top[0].querySelector("img.image_thumbnail").getBoundingClientRect().height),
         sameOrigin: arts.filter((a) => a.querySelector("img.image_thumbnail").dataset.sptSharp).every((a) => new URL(a.querySelector("img.image_thumbnail").src, location.href).origin === location.origin) };
     });
-    check("priv.au: rows 190 px, duplicates left out", lv.grid && lv.h === 190 && lv.hidden > 0, JSON.stringify(lv));
+    // (whether priv.au sends duplicates depends on the day: leaving them out is checked on the local SearXNG above)
+    check("priv.au: rows 190 px", lv.grid && lv.h === 190, JSON.stringify(lv));
     check("priv.au: the first 12 pictures are sharp on a high-resolution screen", lv.sharpTop12 >= 11, JSON.stringify(lv));
     check("priv.au: sharper pictures come through priv.au's own proxy only", lv.upgraded > 0 && lv.sameOrigin, JSON.stringify(lv));
     await q.screenshot({ path: "shots/images-privau.png" });
