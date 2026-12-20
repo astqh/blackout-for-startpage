@@ -9,6 +9,7 @@ run diction.js
 run ia-unit.js
 run quick-unit.js
 run demo.js
+run pages.js
 run features.js
 run sp.js
 run speed.js

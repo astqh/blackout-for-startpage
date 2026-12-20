@@ -10,7 +10,7 @@ after each phase). `main` is not touched. Nothing is pushed without the owner's 
 - [x] Phase 2: correctness (failing test first, then fix)
 - [x] Phase 3: benchmarks with budgets (`bench.js --check` in `run-all.sh`)
 - [x] Phase 4: performance and code quality
-- [ ] Phase 5: UI (fix only, no redesign)
+- [x] Phase 5: UI (fix only, no redesign)
 - [ ] Phase 6: live tests of what was never tested (needs the network card)
 - [ ] Phase 7: final check on both branches, REPORT.md, ask before pushing
 
@@ -106,6 +106,17 @@ between identical runs), so start-up time per script, timed inside the page, is 
   scripts' own styles. The theme's rules target Startpage's real markup, so their coverage can't be judged on sample
   pages: not changed.
 
+- Phase 5: the add-on views were already swept (every view × 3 widths × theme on/off × light/dark, contrast,
+  overflow, focus, Esc) and pass, so the gap was the install page and the demo's own controls, never checked.
+  Their grey text (#6e6e77) was 3.90–4.16:1, under WCAG AA's 4.5:1: now #85858f, the grey the theme already uses.
+  New `tests/pages.js` (contrast, overflow, focus rings at 1280 and 400 px): **8/12 → 12/12**. Screenshots
+  before/after in `tests/shots/before`, `tests/shots/after` (compare sheets there).
+
 ## Reverted attempts
+
+- Demo: an `iframe:focus-visible` ring. Tab moves focus into the sample page inside the frame, which shows its own
+  rings, so the rule never applied. Removed again (no effect = no reason to keep).
+
+(older:)
 
 (none yet)
