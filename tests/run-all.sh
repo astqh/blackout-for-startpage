@@ -7,12 +7,17 @@ fail=0
 run() { out=$(node "$@" 2>&1 | grep '^== '); echo "$* ${out:-== did not finish}"; case "$out" in "== "*/*" passed") n=${out#== }; [ "${n%%/*}" = "$(echo "$n" | sed 's|.*/||; s| .*||')" ] || fail=1;; *) fail=1;; esac; }
 run diction.js
 run ia-unit.js
+run quick-unit.js
+run demo.js
+run pages.js
 run features.js
 run sp.js
 run speed.js
 run ia.js
+run ia-fold.js
 run ia-bench.js --check
 run sweep.js quick
+run bench.js --check --runs 5
 if curl -s -o /dev/null http://127.0.0.1:8888/ && [ -f harness.js ]; then
   run harness.js
   run sx-align.js
