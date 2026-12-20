@@ -40,11 +40,13 @@
 
   // ---------------------------------------------------------------- settings
   // Defaults follow the browser's language setting (e.g. "en-CA" → Canada → CAD, Celsius).
-  const REGION = (() => { try { return new Intl.Locale(navigator.language).maximize().region || ""; } catch (e) { return ""; } })();
+  // (Intl is slow to start, about 10 ms: only the home page needs the region and clock defaults)
+  const REGION = isHome ? (() => { try { return new Intl.Locale(navigator.language).maximize().region || ""; } catch (e) { return ""; } })() : "";
   const EURO = "AT BE HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES".split(" ");
   const localCurrency = () => ({ CA: "CAD", US: "USD", GB: "GBP", AU: "AUD", NZ: "NZD", JP: "JPY", CH: "CHF", IN: "INR", SE: "SEK", NO: "NOK", DK: "DKK",
     PL: "PLN", CZ: "CZK", HU: "HUF", BR: "BRL", MX: "MXN", ZA: "ZAR", SG: "SGD", HK: "HKD", KR: "KRW", CN: "CNY", TR: "TRY", IL: "ILS" }[REGION] || (EURO.includes(REGION) ? "EUR" : "USD"));
-  const DEFAULTS = {
+  const LOOK0 = { accent: "", page: "", search: "", widget: "", glass: false, imgLight: false };   // "" = the theme's own colour
+  const DEFAULTS = !isHome ? { look: LOOK0 } : {
     enabled: true,
     order: ["clock", "weather", "f1", "shortcuts", "notes", "calendar", "currency", "timer"],
     on: { clock: true, weather: true, f1: true, shortcuts: true, notes: true, calendar: false, currency: false, timer: false },
@@ -60,9 +62,10 @@
     currency: { base: localCurrency(), list: ["USD", "EUR", "GBP", "CAD"].filter((c) => c !== localCurrency()).slice(0, 3), amount: 1 },
     timer: { minutes: 5, endAt: 0, left: 0 },
     size: {},                                             // per widget: { w: columns out of 6, h: height in px, 0 = fits its content }
-    look: { accent: "", page: "", search: "", widget: "", glass: false, imgLight: false },   // "" = the theme's own colour
+    look: LOOK0,
   };
   function load() {
+    if (!isHome) return { look: Object.assign({}, LOOK0, (GM_getValue("settings", {}) || {}).look) };   // other pages: only your accent
     const s = Object.assign({}, DEFAULTS, GM_getValue("settings", {}));
     for (const k of ["on", "clock", "weather", "currency", "timer", "size", "look"]) s[k] = Object.assign({}, DEFAULTS[k], s[k]);
     s.order = s.order.filter((id, i) => s.order.indexOf(id) === i).concat(DEFAULTS.order.filter((id) => !s.order.includes(id)));
