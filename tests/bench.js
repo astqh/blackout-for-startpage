@@ -75,9 +75,13 @@ const PAGES = {
   quick: { url: "https://www.startpage.com/sp/search?query=" + encodeURIComponent("5 km in miles"), wait: 1500 },
   home: { url: "https://www.startpage.com/", wait: 1500 },
 };
+// the SearXNG pages too, when the scripts support it and a SearXNG runs on 127.0.0.1:8888 (see tests/README.md)
+const SX = src("scripts/tweaks.user.js").includes("searx");
+const SX_PAGES = { "sx results": { url: "http://127.0.0.1:8888/search?q=" + encodeURIComponent("why is the sky blue"), wait: 1800, sx: true },
+  "sx home": { url: "http://127.0.0.1:8888/", wait: 1500, sx: true } };
 // the scripts as Violentmonkey runs them, each one's own start-up (its synchronous first run) timed in the page
-function timedInit() {
-  let out = initScript("startpage", []);
+function timedInit(sx) {
+  let out = initScript(sx ? "searxng" : "startpage", []);
   for (const [name, at] of SCRIPTS) {
     const body = "{ const __t = performance.now(); " + shim(name) + src("scripts/" + name + ".user.js") + "\n})(); (window.__boot = window.__boot || {})[" + JSON.stringify(name) + "] = performance.now() - __t; }";
     out += at === "start" ? body + "\n" : `document.addEventListener("DOMContentLoaded", () => ${body});\n`;
@@ -89,7 +93,7 @@ async function pageRun(browser, page, withScripts, profile) {
   await ctx.addInitScript(PROBE);
   if (withScripts) {
     await ctx.addInitScript(`try { if (!localStorage.getItem("__gm_instant-answer:settings")) localStorage.setItem("__gm_instant-answer:settings", ${JSON.stringify(IAsettings())}); } catch (e) {}`);
-    await ctx.addInitScript(timedInit());
+    await ctx.addInitScript(timedInit(PAGES[page].sx));
   }
   await routeStartpage(ctx);
   const p = await ctx.newPage(); const cdp = await ctx.newCDPSession(p);
@@ -111,6 +115,7 @@ function topFunctions(prof, n = 12) {
 }
 async function pages() {
   const out = {}, browser = await launch(); let prof = null;
+  if (SX && await fetch("http://127.0.0.1:8888/").then((r) => r.ok, () => false)) Object.assign(PAGES, SX_PAGES);
   for (const page of Object.keys(PAGES)) {
     const bare = [], ours = [];
     for (let i = 0; i < RUNS; i++) { bare.push(await pageRun(browser, page, false)); ours.push(await pageRun(browser, page, true, arg("--profile") && page === "results" && i === RUNS - 1)); }
