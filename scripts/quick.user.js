@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Quick answers for Startpage
 // @namespace    blackout-for-startpage/quick
-// @version      1.5.1
+// @version      1.5.2
 // @license      MIT
 // @homepageURL  https://github.com/astqh/blackout-for-startpage
 // @supportURL   https://github.com/astqh/blackout-for-startpage/issues
@@ -45,11 +45,13 @@
   const SITE = SP ? "Startpage" : "SearXNG";
 
   // Defaults follow the browser's language setting (e.g. "en-CA" → Canada → CAD, Celsius).
-  const REGION = (() => { try { return new Intl.Locale(navigator.language).maximize().region || ""; } catch (e) { return ""; } })();
+  // (worked out on first use: Intl takes a few ms to start, and most searches never need the region)
+  let region = null;
+  const REGION_ = () => region !== null ? region : (region = (() => { try { return new Intl.Locale(navigator.language).maximize().region || ""; } catch (e) { return ""; } })());
   const EURO = "AT BE HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES".split(" ");
   const localCurrency = () => ({ CA: "CAD", US: "USD", GB: "GBP", AU: "AUD", NZ: "NZD", JP: "JPY", CH: "CHF", IN: "INR", SE: "SEK", NO: "NOK", DK: "DKK",
-    PL: "PLN", CZ: "CZK", HU: "HUF", BR: "BRL", MX: "MXN", ZA: "ZAR", SG: "SGD", HK: "HKD", KR: "KRW", CN: "CNY", TR: "TRY", IL: "ILS" }[REGION] || (EURO.includes(REGION) ? "EUR" : "USD"));
-  const DEFAULTS = { enabled: true, timer: true, sound: true, parcel: true, colour: true, random: true, currency: true, units: true, speed: true, gauge: true, suggest: true, translate: true, translateAuto: true, home: localCurrency() };
+    PL: "PLN", CZ: "CZK", HU: "HUF", BR: "BRL", MX: "MXN", ZA: "ZAR", SG: "SGD", HK: "HKD", KR: "KRW", CN: "CNY", TR: "TRY", IL: "ILS" }[REGION_()] || (EURO.includes(REGION_()) ? "EUR" : "USD"));
+  const DEFAULTS = { enabled: true, timer: true, sound: true, parcel: true, colour: true, random: true, currency: true, units: true, speed: true, gauge: true, suggest: true, translate: true, translateAuto: true, home: "" };   // home currency: "" = from the browser's language
   const settings = () => Object.assign({}, DEFAULTS, GM_getValue("settings", {}));
   const saveSettings = (s) => GM_setValue("settings", s);
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -152,7 +154,7 @@
     if (/^1Z[0-9A-Z]{16}$/.test(n)) list = ["ups"];
     else if (/^[A-Z]{2}\d{9}CA$/.test(n)) list = ["canadapost"];
     else if (/^[A-Z]{2}\d{9}US$/.test(n)) list = ["usps"];
-    else if (/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(n)) list = REGION === "US" ? ["usps"] : REGION === "CA" ? ["canadapost"] : [];   // international post
+    else if (/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(n)) list = REGION_() === "US" ? ["usps"] : REGION_() === "CA" ? ["canadapost"] : [];   // international post
     else if (/^TBA\d{12}$/.test(n)) return { type: "parcel", n, list: [], amazon: true };
     else if (/^[A-Z]{3}\d{9}$/.test(n)) list = ["purolator"];
     else if (/^\d+$/.test(n)) {
@@ -220,15 +222,16 @@
   function timer(t) {
     if (/^pomodoro( timer)?$/.test(t)) return { type: "timer", ms: 25 * 60e3, label: "Pomodoro" };
     if (!/\b(timer|countdown|count down)\b/.test(t)) return null;
-    const core = t.replace(/\b(set|start|a|an|the|for|timer|countdown|count down|please|of|me)\b/g, " ").trim();
+    const core = t.replace(/(\d+) and (a )?half\b/g, "$1.5")       // "2 and a half minutes" → "2.5 minutes"
+      .replace(/\b(set|start|a|an|the|for|timer|countdown|count down|please|of|me)\b/g, " ").trim();
     let ms = 0, m;
     if ((m = core.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/))) ms = m[3] != null ? ((+m[1] * 60 + +m[2]) * 60 + +m[3]) * 1e3 : (+m[1] * 60 + +m[2]) * 1e3;
     else if (/^\d+(\.\d+)?$/.test(core)) ms = parseFloat(core) * 60e3;
     else {
       const re = /(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])/g;
-      let rest = core;
-      while ((m = re.exec(core))) { const u = m[2][0]; ms += parseFloat(m[1]) * (u === "h" ? 3600e3 : u === "s" ? 1e3 : 60e3); rest = rest.replace(m[0], " "); }
-      if (/\b(and a half|half)\b/.test(rest) && ms) ms *= 1.5;
+      let rest = core, unit = 0;
+      while ((m = re.exec(core))) { const u = m[2][0]; unit = u === "h" ? 3600e3 : u === "s" ? 1e3 : 60e3; ms += parseFloat(m[1]) * unit; rest = rest.replace(m[0], " "); }
+      if (/\bhalf\b/.test(rest) && ms) ms += unit / 2;               // "2 hours and a half": half of the last unit
       if (rest.replace(/\b(and|a|half)\b/g, "").trim()) return null;
     }
     return ms > 0 && ms <= 24 * 3600e3 ? { type: "timer", ms, label: "" } : null;
@@ -261,7 +264,8 @@
     return to === "°C" ? k - 273.15 : to === "°F" ? (k - 273.15) * 9 / 5 + 32 : k;
   }
   function units(t) {
-    const m = t.replace(/(\d)\s*°\s*([cf])\b/g, "$1 °$2").match(/^(?:convert )?(-?\d+(?:[.,]\d+)?)\s*([a-z°'"/ ]+?)(?:\s+(\d+(?:\.\d+)?)\s*(?:in|inch|inches|"))?\s+(?:to|in|into|as|=)\s+([a-z°'"/ ]+?)\??$/);
+    // "1,000" and "12,500,000" are thousands; "1,5" is one and a half
+    const m = t.replace(/(\d)\s*°\s*([cf])\b/g, "$1 °$2").replace(/\b(\d{1,3}(?:,\d{3})+)(?![\d,])/g, (x) => x.replace(/,/g, "")).match(/^(?:convert )?(-?\d+(?:[.,]\d+)?)\s*([a-z°'"/ ]+?)(?:\s+(\d+(?:\.\d+)?)\s*(?:in|inch|inches|"))?\s+(?:to|in|into|as|=)\s+([a-z°'"/ ]+?)\??$/);
     if (!m) return null;
     const from = unitOf(m[2]), to = unitOf(m[4]);
     if (!from || !to || from === to || kindOf(from) !== kindOf(to)) return null;
@@ -291,7 +295,8 @@
     const amount = parseFloat(m[2].replace(/,/g, ""));
     let to = m[5] ? curOf(m[5]) : null;
     if (m[5] && !to) return null;
-    if (!to) to = settings().home === from ? (from === "USD" ? "EUR" : "USD") : settings().home;
+    const home = settings().home || localCurrency();
+    if (!to) to = home === from ? (from === "USD" ? "EUR" : "USD") : home;
     return amount > 0 ? { type: "currency", amount, from, to } : null;
   }
 
@@ -556,7 +561,7 @@ select option { background: var(--sp-surface, Canvas); color: var(--sp-ink, Canv
       ["translate", "Translation searches → Startpage's translator"], ["translateAuto", "…straight away when the search is clear (otherwise a button)"]] : []).map(([k, l]) =>
       '<label><span>' + l + '</span><input type="checkbox" data-opt="' + k + '"' + (s[k] ? " checked" : "") + "></label>").join("") +
       '<div class="orow"><span>Your currency (for “100 euros”)</span><select data-opt="home" aria-label="Your currency">' +
-      Object.keys(CURRENCIES).map((c) => '<option value="' + c + '"' + (c === s.home ? " selected" : "") + ">" + c + " · " + esc(CURRENCIES[c]) + "</option>").join("") + "</select></div>" +
+      Object.keys(CURRENCIES).map((c) => '<option value="' + c + '"' + (c === (s.home || localCurrency()) ? " selected" : "") + ">" + c + " · " + esc(CURRENCIES[c]) + "</option>").join("") + "</select></div>" +
       '<div class="orow off"><span>Turn back on later: Violentmonkey icon → Quick answers on/off</span><button type="button" class="b offbtn">Turn quick answers off</button></div>';
     const show = (open) => { optsOpen = open; box.hidden = !open; btn.setAttribute("aria-expanded", String(open)); };
     show(optsOpen);
@@ -887,8 +892,10 @@ select option { background: var(--sp-surface, Canvas); color: var(--sp-ink, Canv
   const resultCount = () => document.querySelectorAll(SP ? ".w-gl > .result:not(.h)" : "#urls .result").length;
   const ownCorrection = () => !!document.querySelector(SP ? ".ss-gl-result" : "#corrections");
   function suggestions(q) {
-    const form = $("#search"), url = SP ? new URL("/suggestions?format=opensearch", location.href)
-      : new URL(((form && form.getAttribute("action")) || "search").replace(/search\/?$/, "autocompleter"), location.href);
+    const form = $("#search");
+    let url;   // (a page whose address isn't a web address, like the demo's frame, gets no suggestions rather than an error)
+    try { url = SP ? new URL("/suggestions?format=opensearch", location.href) : new URL(((form && form.getAttribute("action")) || "search").replace(/search\/?$/, "autocompleter"), location.href); }
+    catch (e) { return Promise.resolve([]); }
     url.searchParams.set("q", q);
     return fetch(url.href, { credentials: "same-origin", headers: SP ? { Accept: "application/json" } : { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } })
       .then((r) => (r.ok ? r.json() : [])).then((j) => (Array.isArray(j) && Array.isArray(j[1]) ? j[1] : Array.isArray(j) ? j : (j && j.suggestions) || []).map((x) => String(x && (x.text || x.phrase || x.value) || x)))
