@@ -2,6 +2,7 @@
 // (path, time, size, model, first words of the system prompt), and can be switched into failure modes:
 //   GET /ctl?mode=normal|401|429|slow|drip|hang|offline|empty|skip   (drip: 350 ms per word)   GET /log   GET /reset
 const http = require("http");
+const SHA = require("crypto").createHash("sha1").update(require("fs").readFileSync(__filename)).digest("hex");
 let mode = "normal", log = [];
 const REWRITE = "sky colour physics";
 http.createServer((req, res) => {
@@ -10,6 +11,7 @@ http.createServer((req, res) => {
   res.setHeader("Access-Control-Expose-Headers", "Retry-After");
   if (req.method === "OPTIONS") return res.end();
   const u = new URL(req.url, "http://x");
+  if (u.pathname === "/whoami") return res.end(SHA + " " + process.pid);   // run-all.sh: is this the copy in its folder?
   if (u.pathname === "/ctl") { mode = u.searchParams.get("mode") || "normal"; return res.end(mode); }
   if (u.pathname === "/log") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify(log)); }
   if (u.pathname === "/reset") { log = []; mode = "normal"; return res.end("ok"); }
