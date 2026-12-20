@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Instant Answer for Startpage
 // @namespace    blackout-for-startpage/instant-answer
-// @version      2.6.2
+// @version      2.6.3
 // @license      MIT
 // @homepageURL  https://github.com/astqh/blackout-for-startpage
 // @supportURL   https://github.com/astqh/blackout-for-startpage/issues
@@ -412,7 +412,6 @@
     if (!id) throw new Error("nomodel");
     return id;
   }
-  const ensureModel = (prov) => modelFor(prov, "answer", "");
 
   // Thinking: "quick" thinks as little as the model allows, "thorough" as much as is sensible, "auto" depends on the task.
   function effortFor(task, text) {
@@ -1032,8 +1031,10 @@ button.btn:hover { border-color: var(--acc); }
     const messages = [{ role: "system", content: systemPrompt(!opts.force) }, { role: "user", content: resultsBlock(query, results) }];
     // Quiet start: an automatic answer only shows its box once real text arrives (or after 0.7 s),
     // so a search the AI skips never flashes a box.
-    let frame = 0, latest = "", revealTimer = 0;
+    let frame = 0, latest = "", revealTimer = 0, sizer = null;
     const reveal = () => { clearTimeout(revealTimer); host.style.visibility = ""; host.style.height = ""; };
+    // folding while it streams: measured when the browser lays the text out anyway, not forced on every frame
+    const unwatch = () => { if (sizer) { sizer.disconnect(); sizer = null; } };
     if (!opts.force) { host.style.visibility = "hidden"; host.style.height = "0"; revealTimer = setTimeout(reveal, 700); }
     const paint = () => {
       frame = 0;
@@ -1041,12 +1042,13 @@ button.btn:hover { border-color: var(--acc); }
       if (!t || maybeSkip(t) || /^<\/?t?h?i?n?k?>?$/i.test(t.trim())) return;
       reveal();
       body.innerHTML = render(t, results);
-      clampBody(false);
+      if (!sizer && typeof ResizeObserver === "function") { sizer = new ResizeObserver(() => { if (sizer) clampBody(false); }); sizer.observe(body); }
+      else if (!sizer) clampBody(false);
     };
     // Stop: keep what was written so far (not saved), or offer to ask again when nothing had come yet
     const stopped = () => {
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
-      reveal();
+      unwatch(); reveal();
       const t = cleanAnswer(latest).trim();
       if (!t || maybeSkip(t)) return chipRow("Ask AI", "Stopped before the answer.", () => run(query, results, { force: true }));
       ctx.turns = [{ role: "user", content: resultsBlock(query, results) }, { role: "assistant", content: t }];
@@ -1058,6 +1060,7 @@ button.btn:hover { border-color: var(--acc); }
     }, (text) => {
       setWriting(null);
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      unwatch();
       const t = cleanAnswer(text).trim();
       if (!isSkip(t)) reveal(); else clearTimeout(revealTimer);
       if (!t) return showError("empty", () => run(query, results, opts), prov);
@@ -1069,7 +1072,7 @@ button.btn:hover { border-color: var(--acc); }
       cachePut(key, t);
       finishAnswer(t, false);
     }, (err) => {
-      setWriting(null); reveal();
+      setWriting(null); unwatch(); reveal();
       showError(err, () => run(query, results, opts), prov);
     }, (model) => { ctx.model = model; setMeta(); }, "answer", query), stopped);
   }

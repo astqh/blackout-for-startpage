@@ -3,6 +3,32 @@
 Each release says which day's Startpage it was tested on. If something breaks, that date helps tell whether
 Startpage changed its page since.
 
+## 1.8.1 · 19 December 2026
+
+A measured pass over speed, correctness and the install page. Tested in Chromium with the scripts loaded the way
+Violentmonkey loads them, on sample Startpage pages (`tests/run-all.sh`, `tests/sweep.js`, `tests/bench.js --check`).
+Before-and-after numbers are in `REPORT.md`.
+
+| Part | Version |
+|---|---|
+| Blackout theme | 1.2.2 |
+| Tweaks | 1.2.0 |
+| Home widgets | 1.2.3 |
+| Instant Answer | 2.6.3 |
+| F1 card | 1.3.3 |
+| Quick answers | 1.4.1 |
+
+- Faster start on result pages: Home widgets and Quick answers only look up your region and currency when they need
+  them. All scripts together now start in about 5 ms on a result page instead of 15 ms.
+- Quick answers: "1,000 m in km" reads 1,000 as a thousand (it used to read 1), and "timer 2 hours and a half" or
+  "timer 1 minute and a half" adds half of the last unit named.
+- Home widgets: sizing the widgets' text reads every widget's width first and then sets the sizes, so the home page
+  lays out 3 times instead of 6 while it loads (style recalculations 17 → 14).
+- Instant Answer: while an answer streams in, the "Show more" fold no longer measures the page on every frame. Less
+  work for the browser while streaming (style recalculations 43 → 28 in the test).
+- Install page and demo: the grey small print is lighter, so it's readable (WCAG AA contrast) on the dark background.
+- The demo runs the current versions of the scripts again (`tools/build-demo.js` rebuilds it).
+
 ## 1.8.0 · 28 November 2026
 
 A full check of every part, then new features. Tested in Chromium with the scripts loaded the way Violentmonkey loads
