@@ -206,15 +206,16 @@
   function timer(t) {
     if (/^pomodoro( timer)?$/.test(t)) return { type: "timer", ms: 25 * 60e3, label: "Pomodoro" };
     if (!/\b(timer|countdown|count down)\b/.test(t)) return null;
-    const core = t.replace(/\b(set|start|a|an|the|for|timer|countdown|count down|please|of|me)\b/g, " ").trim();
+    const core = t.replace(/(\d+) and (a )?half\b/g, "$1.5")       // "2 and a half minutes" → "2.5 minutes"
+      .replace(/\b(set|start|a|an|the|for|timer|countdown|count down|please|of|me)\b/g, " ").trim();
     let ms = 0, m;
     if ((m = core.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/))) ms = m[3] != null ? ((+m[1] * 60 + +m[2]) * 60 + +m[3]) * 1e3 : (+m[1] * 60 + +m[2]) * 1e3;
     else if (/^\d+(\.\d+)?$/.test(core)) ms = parseFloat(core) * 60e3;
     else {
       const re = /(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])/g;
-      let rest = core;
-      while ((m = re.exec(core))) { const u = m[2][0]; ms += parseFloat(m[1]) * (u === "h" ? 3600e3 : u === "s" ? 1e3 : 60e3); rest = rest.replace(m[0], " "); }
-      if (/\b(and a half|half)\b/.test(rest) && ms) ms *= 1.5;
+      let rest = core, unit = 0;
+      while ((m = re.exec(core))) { const u = m[2][0]; unit = u === "h" ? 3600e3 : u === "s" ? 1e3 : 60e3; ms += parseFloat(m[1]) * unit; rest = rest.replace(m[0], " "); }
+      if (/\bhalf\b/.test(rest) && ms) ms += unit / 2;               // "2 hours and a half": half of the last unit
       if (rest.replace(/\b(and|a|half)\b/g, "").trim()) return null;
     }
     return ms > 0 && ms <= 24 * 3600e3 ? { type: "timer", ms, label: "" } : null;
@@ -247,7 +248,8 @@
     return to === "°C" ? k - 273.15 : to === "°F" ? (k - 273.15) * 9 / 5 + 32 : k;
   }
   function units(t) {
-    const m = t.replace(/(\d)\s*°\s*([cf])\b/g, "$1 °$2").match(/^(?:convert )?(-?\d+(?:[.,]\d+)?)\s*([a-z°'"/ ]+?)(?:\s+(\d+(?:\.\d+)?)\s*(?:in|inch|inches|"))?\s+(?:to|in|into|as|=)\s+([a-z°'"/ ]+?)\??$/);
+    // "1,000" and "12,500,000" are thousands; "1,5" is one and a half
+    const m = t.replace(/(\d)\s*°\s*([cf])\b/g, "$1 °$2").replace(/\b(\d{1,3}(?:,\d{3})+)(?![\d,])/g, (x) => x.replace(/,/g, "")).match(/^(?:convert )?(-?\d+(?:[.,]\d+)?)\s*([a-z°'"/ ]+?)(?:\s+(\d+(?:\.\d+)?)\s*(?:in|inch|inches|"))?\s+(?:to|in|into|as|=)\s+([a-z°'"/ ]+?)\??$/);
     if (!m) return null;
     const from = unitOf(m[2]), to = unitOf(m[4]);
     if (!from || !to || from === to || kindOf(from) !== kindOf(to)) return null;
