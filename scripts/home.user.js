@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Home widgets for Startpage
 // @namespace    blackout-for-startpage/home
-// @version      1.2.2
+// @version      1.2.3
 // @license      MIT
 // @homepageURL  https://github.com/astqh/blackout-for-startpage
 // @supportURL   https://github.com/astqh/blackout-for-startpage/issues
@@ -643,10 +643,11 @@ textarea { width: 100%; flex: 1; min-height: 7.5em; resize: vertical; line-heigh
     try { return largestFit(m, w, h); } finally { m.remove(); }
   }
   const fitted = new WeakMap();   // card -> what it was fitted for, so unchanged widgets are skipped
-  function fit(c, force) {
-    const body = c.querySelector(".cb"), w = c.clientWidth;
+  const isFixed = (c) => c.classList.contains("sized") && getComputedStyle(c).containerType === "size";   // a height that applies
+  function fit(c, force, seen) {
+    const body = c.querySelector(".cb"), w = seen ? seen.w : c.clientWidth;
     if (!body || !w) return;
-    const fixed = c.classList.contains("sized") && getComputedStyle(c).containerType === "size";   // a height that applies
+    const fixed = seen ? seen.fixed : isFixed(c);
     const size = (v) => sizeVar(c, v);
     if (!fixed) {
       c.classList.remove("compact");
@@ -665,7 +666,13 @@ textarea { width: 100%; flex: 1; min-height: 7.5em; resize: vertical; line-heigh
     size(v);
     fitted.set(c, { sig });
   }
-  function fitAll(force) { if (root) for (const c of root.querySelectorAll(".grid > .card")) fit(c, force); }
+  // Read every widget's width first, then set the sizes: one layout instead of one per widget. (A widget's width never
+  // depends on font sizes: the columns are minmax(0, 1fr) and each card is an inline-size container.)
+  function fitAll(force) {
+    if (!root) return;
+    const cards = Array.from(root.querySelectorAll(".grid > .card")), seen = cards.map((c) => ({ w: c.clientWidth, fixed: isFixed(c) }));
+    cards.forEach((c, i) => fit(c, force, seen[i]));
+  }
   // widgets fill in later (weather, rates, the F1 card) and windows change size: fit again, at most once a frame
   let fitQueued = false;
   const fitSoon = () => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitAll(); }); };
