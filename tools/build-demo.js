@@ -3,13 +3,16 @@
 const fs = require("fs"), path = require("path");
 const root = path.resolve(__dirname, "..");
 const file = path.join(root, "demo/index.html");
-// The demo runs the scripts inside a frame on a sample page, so two lines change: the "only in the top window" check goes,
-// and the home page is recognised by its search box instead of its address.
-const TOP = "  if (window.top !== window.self) return;", HOME = /const isHome = \/[^;]+;/;
+// The demo runs the scripts inside a frame on a sample page, so a few lines change: the "only in the top window" check
+// goes, the page counts as Startpage (where the scripts tell sites apart by address), and the home page is recognised
+// by its search box instead of its address.
+const TOP = "  if (window.top !== window.self) return;", HOME = /const isHome = (SP \? )?\/[^;]+;/;
+const SITE = "const SP = /(^|\\.)startpage\\.com$/i.test(location.hostname);";
 function read(f) {
   let s = fs.readFileSync(path.join(root, "scripts", f + ".user.js"), "utf8");
   if (!s.includes(TOP)) throw new Error(f + ": the top-window check changed; update tools/build-demo.js");
   s = s.replace(TOP, "  /* demo: may run inside the demo frame */");
+  if (s.includes(SITE)) s = s.replace(SITE, "const SP = true;   // demo: the sample page stands for Startpage");
   if (f === "home") { if (!HOME.test(s)) throw new Error("home: the isHome line changed; update tools/build-demo.js"); s = s.replace(HOME, 'const isHome = !!document.querySelector(".search-home-inner");   // demo: the sample home page'); }
   return s;
 }
