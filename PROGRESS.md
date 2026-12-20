@@ -112,6 +112,13 @@ between identical runs), so start-up time per script, timed inside the page, is 
   New `tests/pages.js` (contrast, overflow, focus rings at 1280 and 400 px): **8/12 → 12/12**. Screenshots
   before/after in `tests/shots/before`, `tests/shots/after` (compare sheets there).
 
+- SearXNG branch: merged after each phase. The demo build also handles scripts that tell sites apart by address.
+  Found there: Quick answers' Did you mean threw `Invalid URL` on a page without a web address (the demo's frame);
+  it now gets no suggestions instead. Demo there 25/26 → 26/26. harness 35/35, sx-align 8/8, pages 12/12,
+  diction 50/50. bench (A/B against `searxng`): Startpage results start-up 15.3 → 5.4 ms; SearXNG results
+  4.1 → 3.9 ms, SearXNG home 2.0 → 1.8 ms (the home script waits for the page there, so its work isn't in the
+  start-up number). bench now includes the SearXNG pages when a local SearXNG runs.
+
 ## Reverted attempts
 
 - Demo: an `iframe:focus-visible` ring. Tab moves focus into the sample page inside the frame, which shows its own
