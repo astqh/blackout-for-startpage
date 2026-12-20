@@ -5,11 +5,12 @@
 //  - pure code: the keyword fixer, Instant Answer's classify() and bestPassages(), median of 15 batches
 //  - pages (Startpage sample pages, the stand-in AI): extra main-thread time the scripts add over the bare page
 //    (script, layout, style), long tasks, and when each part's box first appears. Median of RUNS fresh contexts.
-// Usage: node tests/bench.js [--json] [--check] [--profile] [--runs N]
+// Usage: node tests/bench.js [--json] [--check] [--profile [page]] [--runs N]   (page: results, quick, home, ...)
 const fs = require("fs"), zlib = require("zlib"), vm = require("vm");
 const { src, initScript, launch, IAsettings, shim, SCRIPTS } = require("./lib");
 const { routeStartpage } = require("./sp-pages");
 const arg = (k) => process.argv.includes(k);
+const PROFILE = arg("--profile") ? (process.argv[process.argv.indexOf("--profile") + 1] || "").replace(/^--.*/, "") || "results" : "";
 const RUNS = +(process.argv[process.argv.indexOf("--runs") + 1] || 0) || 9;
 const median = (a) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
 const round = (v, d = 1) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
@@ -104,29 +105,31 @@ async function pageRun(browser, page, withScripts, profile) {
   const probe = await p.evaluate(() => ({ seen: window.__seen, long: window.__long, boot: window.__boot || {} }));
   let prof = null; if (profile) prof = (await cdp.send("Profiler.stop")).profile;
   await ctx.close();
-  return { boot: probe.boot, script: m.ScriptDuration * 1000, layout: m.LayoutDuration * 1000, style: m.RecalcStyleDuration * 1000, task: m.TaskDuration * 1000, seen: probe.seen, long: probe.long, prof };
+  return { boot: probe.boot, script: m.ScriptDuration * 1000, layout: m.LayoutDuration * 1000, layouts: m.LayoutCount, styles: m.RecalcStyleCount, style: m.RecalcStyleDuration * 1000, task: m.TaskDuration * 1000, seen: probe.seen, long: probe.long, prof };
 }
-function topFunctions(prof, n = 12) {
-  const self = new Map(), byId = new Map(prof.nodes.map((x) => [x.id, x]));
+function topFunctions(profs, n = 12) {   // self time per function, added up over every profiled run
+  const self = new Map();
+  for (const prof of profs) { const byId = new Map(prof.nodes.map((x) => [x.id, x]));
   const dt = prof.timeDeltas; for (let i = 0; i < prof.samples.length; i++) { const node = byId.get(prof.samples[i]); const f = node.callFrame;
     if (/^\((idle|program|root)\)$/.test(f.functionName)) continue;
-    const k = (f.functionName || "(anonymous)") + " " + (f.url ? f.url.replace(/^.*\//, "").slice(0, 30) : "init") + ":" + (f.lineNumber + 1); self.set(k, (self.get(k) || 0) + (dt[i] || 0) / 1000); }
+    const k = (f.functionName || "(anonymous)") + " " + (f.url ? f.url.replace(/^.*\//, "").slice(0, 30) : "init") + ":" + (f.lineNumber + 1); self.set(k, (self.get(k) || 0) + (dt[i] || 0) / 1000); } }
   return Array.from(self.entries()).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, ms]) => k + "  " + round(ms) + " ms");
 }
 async function pages() {
-  const out = {}, browser = await launch(); let prof = null;
+  const out = {}, browser = await launch(); const prof = [];
   if (SX && await fetch("http://127.0.0.1:8888/").then((r) => r.ok, () => false)) Object.assign(PAGES, SX_PAGES);
   for (const page of Object.keys(PAGES)) {
     const bare = [], ours = [];
-    for (let i = 0; i < RUNS; i++) { bare.push(await pageRun(browser, page, false)); ours.push(await pageRun(browser, page, true, arg("--profile") && page === "results" && i === RUNS - 1)); }
+    for (let i = 0; i < RUNS; i++) { bare.push(await pageRun(browser, page, false)); ours.push(await pageRun(browser, page, true, page === PROFILE)); }
     const d = (k) => round(median(ours.map((r) => r[k])) - median(bare.map((r) => r[k])));
     out[page + ": added script ms"] = d("script"); out[page + ": added layout ms"] = d("layout"); out[page + ": added style ms"] = d("style");
+    out[page + ": added layouts"] = d("layouts"); out[page + ": added style recalcs"] = d("styles");
     out[page + ": long tasks"] = median(ours.map((r) => r.long.length));
     for (const [name] of SCRIPTS) out[page + ": start-up ms " + name] = round(median(ours.map((r) => r.boot[name]).filter((v) => v != null)), 2);
     out[page + ": start-up ms, all"] = round(median(ours.map((r) => Object.values(r.boot).reduce((a, b) => a + b, 0))), 2);
     const ids = new Set(ours.flatMap((r) => Object.keys(r.seen)));
     for (const id of ids) out[page + ": #" + id + " shown at ms"] = median(ours.map((r) => r.seen[id]).filter((v) => v != null));
-    const last = ours.find((r) => r.prof); if (last) prof = last.prof;
+    for (const r of ours) if (r.prof) prof.push(r.prof);
   }
   await browser.close();
   return { out, prof };
@@ -136,7 +139,7 @@ async function pages() {
   const t0 = Date.now();
   const res = { size: sizes(), compileMs: compile(), pure: pure() };
   const pg = await pages(); res.pages = pg.out;
-  if (pg.prof) res.topFunctions = topFunctions(pg.prof);
+  if (pg.prof.length) res.topFunctions = topFunctions(pg.prof);
   res.benchSeconds = round((Date.now() - t0) / 1000);
   if (arg("--json")) console.log(JSON.stringify(res, null, 1));
   else {
@@ -144,7 +147,7 @@ async function pages() {
     console.log("compile (ms):"); for (const [k, v] of Object.entries(res.compileMs)) console.log("  " + k.padEnd(28) + v);
     console.log("pure code:"); for (const [k, v] of Object.entries(res.pure)) console.log("  " + k.padEnd(34) + round(v, 3));
     console.log("pages (median of " + RUNS + "):"); for (const [k, v] of Object.entries(res.pages)) console.log("  " + k.padEnd(42) + v);
-    if (res.topFunctions) { console.log("top functions, results page (self time):"); for (const l of res.topFunctions) console.log("  " + l); }
+    if (res.topFunctions) { console.log("top functions, " + PROFILE + " page (self time, all " + RUNS + " runs added up):"); for (const l of res.topFunctions) console.log("  " + l); }
   }
   if (arg("--check")) {
     const all = Object.assign({}, res.pure, res.pages); let bad = 0;
