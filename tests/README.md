@@ -10,7 +10,7 @@ Chromium with Playwright. Nothing here is installed by users.
   Chromium binary).
 - The stand-in AI service, `node tests/fakeai.js` (port 9999). `run-all.sh` starts it if it isn't running. It answers
   like an OpenAI-compatible service, streams its replies, logs every request, and can fail on purpose:
-  `curl "http://127.0.0.1:9999/ctl?mode=401"` (modes: normal, 401, 429, slow, drip, hang, offline, empty, skip).
+  `curl "http://127.0.0.1:9999/ctl?mode=401"` (modes: normal, 401, 429, slow, drip, hang, offline, empty, skip, long).
 
 Startpage itself is never contacted: `sp-pages.js` serves sample Startpage pages at www.startpage.com inside the test
 browser.
@@ -26,6 +26,7 @@ browser.
 | `speed.js` | The speed test card and its speedometer (Cloudflare answered by a stand-in) |
 | `ia.js` | Instant Answer: prompts, interface at 1600 and 400 px with and without the theme, errors, Stop |
 | `ia-bench.js` | Requests and time to the first words for an answer, a reload, follow-ups and a summary (`--check` to assert) |
+| `ia-fold.js` | Instant Answer folds a long answer with Show more (while streaming and at the end) and leaves a short one open |
 | `quick-unit.js` | Quick answers' parsers (timer, units, colour, random, parcel, currency) and Tweaks' clean links, in node |
 | `demo.js` | The demo embeds the current scripts (`node tools/build-demo.js` rebuilds it) and every scene renders |
 | `bench.js` | Sizes, compile time, each script's start-up, when each box appears, long tasks, hot pure code (`--check`: budgets, `--profile`: top functions) |

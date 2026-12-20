@@ -24,6 +24,7 @@ http.createServer((req, res) => {
     if (mode === "429") { res.statusCode = 429; res.setHeader("Retry-After", "2"); return res.end('{"error":{"message":"Rate limit reached"}}'); }
     if (u.pathname.endsWith("/models")) { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify({ data: [{ id: "test-model", status: "loaded" }, { id: "other-model" }] })); }
     const text = mode === "empty" ? "" : mode === "skip" ? "SKIP"
+      : mode === "long" ? Array.from({ length: 14 }, (_, i) => "- Point " + (i + 1) + ": the sky scatters blue light more than red light [1].").join("\n")
       : /turn the last message/.test(sys) ? REWRITE
       : /summarize one web page/.test(sys) ? "- **Test page** about the sky [1].\n- Rayleigh scattering makes it blue."
       : "The sky looks **blue** because of Rayleigh scattering [1]. Shorter blue wavelengths scatter more in the air [2].";
