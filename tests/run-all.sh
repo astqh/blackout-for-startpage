@@ -13,6 +13,7 @@ run features.js
 run sp.js
 run speed.js
 run ia.js
+run ia-fold.js
 run ia-bench.js --check
 run sweep.js quick
 run bench.js --check --runs 5

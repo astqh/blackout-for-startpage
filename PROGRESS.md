@@ -9,7 +9,7 @@ after each phase). `main` is not touched. Nothing is pushed without the owner's 
 - [x] Phase 1: map, baseline, ranked issue list (this file), `tests/bench.js`
 - [x] Phase 2: correctness (failing test first, then fix)
 - [x] Phase 3: benchmarks with budgets (`bench.js --check` in `run-all.sh`)
-- [ ] Phase 4: performance and code quality
+- [x] Phase 4: performance and code quality
 - [ ] Phase 5: UI (fix only, no redesign)
 - [ ] Phase 6: live tests of what was never tested (needs the network card)
 - [ ] Phase 7: final check on both branches, REPORT.md, ask before pushing
@@ -95,6 +95,16 @@ between identical runs), so start-up time per script, timed inside the page, is 
   invented citation numbers dropped, lists, headings, code): 25 → 32 checks, all passing. features.js 22/22.
 - Phase 3: `bench.js --check` budgets (pure code, start-up per page, long tasks, when the cards appear), 11/11,
   added to `run-all.sh` with `quick-unit.js` and `demo.js`.
+
+- Phase 4: Instant Answer measured the answer's height on every frame while streaming (forced layout + style).
+  It now uses a ResizeObserver, disconnected before the final fold check. Profile self time of `clampBody`
+  8.7–10.3 → 2.3–2.7 ms, but the honest page totals (9 runs, A/B against the previous file, twice): layouts
+  21 → 21, layout time ~15 → ~15 ms, **style recalculations 43 → 28**, script time 12.7 → 12.0 ms. Small, no metric
+  worse: kept. Folding had no test: `tests/ia-fold.js` (stand-in AI's new `long` mode): 5/5 on old and new code.
+  ia.js 39/39, ia-bench --check 6/6.
+- Dead code: a static scan found one unused function (`ensureModel` in IA), removed; no unused CSS classes in the
+  scripts' own styles. The theme's rules target Startpage's real markup, so their coverage can't be judged on sample
+  pages: not changed.
 
 ## Reverted attempts
 
