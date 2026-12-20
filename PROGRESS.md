@@ -7,8 +7,8 @@ after each phase). `main` is not touched. Nothing is pushed without the owner's 
 ## Checklist
 
 - [x] Phase 1: map, baseline, ranked issue list (this file), `tests/bench.js`
-- [ ] Phase 2: correctness (failing test first, then fix)
-- [ ] Phase 3: benchmarks with budgets (`bench.js --check` in `run-all.sh`)
+- [x] Phase 2: correctness (failing test first, then fix)
+- [x] Phase 3: benchmarks with budgets (`bench.js --check` in `run-all.sh`)
 - [ ] Phase 4: performance and code quality
 - [ ] Phase 5: UI (fix only, no redesign)
 - [ ] Phase 6: live tests of what was never tested (needs the network card)
@@ -74,7 +74,9 @@ between identical runs), so start-up time per script, timed inside the page, is 
    changes behaviour. Logged for the report.
 5. Duplicated code across scripts (dark-page check ×4, keyword fixer ×3). Userscripts can't share modules, so this
    stays; each copy is small (fixer ~2 KB).
-6. `tests/other-audit.js` is only mentioned in tests/README; check whether it still runs.
+6. `tests/other-audit.js` still ran, but `sweep.js` covers every view it checked: removed.
+7. **Bug: units read "1,000 km" as 1 km** (comma taken as a decimal point); "1,000,000 g" not understood.
+8. **Bug: timers with halves**: "2 and a half minute timer" not understood; "2 hours and a half" gave 3 h.
 
 ## Log
 
@@ -87,6 +89,12 @@ between identical runs), so start-up time per script, timed inside the page, is 
   Intl on pages without the Home script).
 - Issue 1 fixed: `tools/build-demo.js` re-embeds the current scripts with the two demo patches, failing loudly if
   either patched line changes. `tests/demo.js`: versions match + every scene renders with no errors: 13/26 → 26/26.
+
+- Phase 2: `tests/quick-unit.js` (55 node checks: timer, units, colour, random, parcel, currency, cleanUrl) failed
+  4 before the fixes for issues 7 and 8, 55/55 after. `ia-unit.js` gained 7 render checks (escaping, citations,
+  invented citation numbers dropped, lists, headings, code): 25 → 32 checks, all passing. features.js 22/22.
+- Phase 3: `bench.js --check` budgets (pure code, start-up per page, long tasks, when the cards appear), 11/11,
+  added to `run-all.sh` with `quick-unit.js` and `demo.js`.
 
 ## Reverted attempts
 

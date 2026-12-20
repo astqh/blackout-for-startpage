@@ -26,8 +26,11 @@ browser.
 | `speed.js` | The speed test card and its speedometer (Cloudflare answered by a stand-in) |
 | `ia.js` | Instant Answer: prompts, interface at 1600 and 400 px with and without the theme, errors, Stop |
 | `ia-bench.js` | Requests and time to the first words for an answer, a reload, follow-ups and a summary (`--check` to assert) |
+| `quick-unit.js` | Quick answers' parsers (timer, units, colour, random, parcel, currency) and Tweaks' clean links, in node |
+| `demo.js` | The demo embeds the current scripts (`node tools/build-demo.js` rebuilds it) and every scene renders |
+| `bench.js` | Sizes, compile time, each script's start-up, when each box appears, long tasks, hot pure code (`--check`: budgets, `--profile`: top functions) |
 | `sweep.js` | Every view of every part at 1600 / 768 / 400 px, theme on and off, light and dark: screenshots and contact sheets in `shots/sweep/`, plus overflow, overlaps, names, contrast, focus rings, Esc, page errors (`quick` for a shorter run: 1600 and 400 px with the theme and without it in light, plus no theme in dark at 1600) |
-| `ui-audit.js`, `other-audit.js` | Screenshots into `tests/shots/` plus overflow, unnamed controls and faint text |
+| `ui-audit.js` | Instant Answer screenshots into `tests/shots/` plus overflow, unnamed controls and faint text (its check is also used by `sweep.js`) |
 
 `node tests/ia.js rel long` adds the 90-second "no reply at all" check.
 
