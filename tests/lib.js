@@ -75,4 +75,4 @@ function reporter() {
 }
 const IAtext = (p) => p.evaluate(() => { const h = document.getElementById("sp-instant-answer"); return h ? h.shadowRoot.querySelector(".wrap").textContent.replace(/\s+/g, " ") : ""; });
 const IAsettings = (extra) => JSON.stringify(Object.assign({ enabled: true, provider: "local", localUrl: AI + "/v1", localModel: "test-model", tools: true, depth: "balanced" }, extra || {}));
-module.exports = { REPO, src, initScript, launch, ai, reporter, IAtext, IAsettings, AI };
+module.exports = { REPO, src, initScript, launch, ai, reporter, IAtext, IAsettings, AI, shim, SCRIPTS };
