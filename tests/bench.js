@@ -15,7 +15,8 @@ const median = (a) => { const s = a.slice().sort((x, y) => x - y); return s.leng
 const round = (v, d = 1) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
 const FILES = ["scripts/tweaks.user.js", "scripts/home.user.js", "scripts/f1.user.js", "scripts/quick.user.js", "scripts/instant-answer.user.js", "theme/blackout.user.css", "theme/blackout-searxng.user.css"].filter((f) => { try { src(f); return true; } catch (e) { return false; } });
 // budgets for --check: generous enough to pass on a busy machine, tight enough to catch a real regression
-const BUDGETS = { "fix 20 searches (ms)": 6, "classify 18 searches (ms)": 2, "bestPassages 60 KB (ms)": 8, "results: added script ms": 120, "results: long tasks": 1, "home: added script ms": 80, "quick: added script ms": 90 };
+const BUDGETS = { "fix 20 searches (ms)": 6, "classify 18 searches (ms)": 2, "bestPassages 60 KB (ms)": 3, "results: start-up ms, all": 12, "quick: start-up ms, all": 12, "home: start-up ms, all": 30,
+  "results: long tasks": 0, "quick: long tasks": 0, "home: long tasks": 0, "quick: #sp-quick-widget shown at ms": 400, "home: #sp-home shown at ms": 900 };
 
 function pure() {
   const out = {};
