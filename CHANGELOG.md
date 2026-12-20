@@ -12,7 +12,7 @@ Violentmonkey loads them, on sample Startpage pages, a SearXNG running on the te
 | Part | Version |
 |---|---|
 | Tweaks | 1.5.1 |
-| Home widgets | 1.3.3 |
+| Home widgets | 1.3.4 |
 | Instant Answer | 2.7.4 |
 | Quick answers | 1.5.2 |
 
@@ -22,6 +22,8 @@ Violentmonkey loads them, on sample Startpage pages, a SearXNG running on the te
   "timer 1 minute and a half" adds half of the last unit named.
 - Quick answers: Did you mean no longer stops with an error on a page whose address it can't read (it shows no
   suggestion there instead).
+- Home widgets: sizing the widgets' text reads every widget's width first and then sets the sizes, so the home page
+  lays out 3 times instead of 6 while it loads (style recalculations 17 → 14).
 - Instant Answer: while an answer streams in, the "Show more" fold no longer measures the page on every frame. Less
   work for the browser while streaming (style recalculations 43 → 28 in the test).
 - Install page and demo: the grey small print is lighter, so it's readable (WCAG AA contrast) on the dark background.

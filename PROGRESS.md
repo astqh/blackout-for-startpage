@@ -137,6 +137,15 @@ between identical runs), so start-up time per script, timed inside the page, is 
   SearXNG copy it passes 29/29. Live priv.au image check: 10–11 of 12 sharp for old and new scripts alike (live
   data). Full numbers in `REPORT.md`.
 
+- After the push (user picked two of the top 3): (1) `run-all.sh` replaces a stand-in AI that isn't this folder's
+  copy (`/whoami` = source hash + pid). Before: the SearXNG image suite hung with the Startpage copy running. After:
+  one note, then 29/29; also checked with the same copy (reused, same pid), another new copy and none running.
+  (2) Home page: profiled with `bench.js --profile home` (now any page, all runs): `fit` 114 ms over 9 runs was
+  forced layouts, one per widget. Batched reads: layouts 6 → 3, style recalcs 17 → 14, layout ms 9.7/10.2 →
+  8.6/9.6, shown at unchanged (two A/B pairs). The other big cost, 8–12 ms of first date formatting, is the
+  browser loading its date data once; the clock needs it: not changed. demo 26/26, features 22/22, sp 14/14,
+  pages 12/12, sweep quick 518/518, bench --check 11/11.
+
 ## Reverted attempts
 
 - Demo: an `iframe:focus-visible` ring. Tab moves focus into the sample page inside the frame, which shows its own
