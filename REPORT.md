@@ -16,6 +16,8 @@ measured one after the other in the same session (`REPO=<tree>`), so the machine
 | Start-up, all 5 scripts, quick-answer page | 13.8 ms | **4.0 ms** |
 | Start-up, all 5 scripts, home page | 12.8 ms | 12.0 ms (noise) |
 | Home widgets script alone, results page | 10.1 ms | **0.5 ms** |
+| Home page: layouts / style recalculations while it loads | 6 / 17 | **3 / 14** |
+| Home page: layout time while it loads (two A/B pairs) | 9.7, 10.2 ms | 8.6, 9.6 ms |
 | Instant Answer, style recalculations while streaming a long answer | 43 | **28** |
 | Instant Answer, layouts / layout time while streaming | 21 / ~15 ms | 21 / ~15 ms |
 | Instant Answer, script time while streaming | 12.7 ms | 12.0 ms |
@@ -38,6 +40,7 @@ Correctness and coverage:
 | Instant Answer unit checks (`tests/ia-unit.js`) | 25 | **32** (7 render checks added), all pass |
 | Instant Answer fold while streaming (`tests/ia-fold.js`, new) | – | 5/5 (old and new code) |
 | Speed budgets (`tests/bench.js --check`, new, in `run-all.sh`) | – | 11/11 |
+| SearXNG image suite with the other branch's stand-in AI still running | hangs (killed after 19 min) | **29/29** (runner replaces it) |
 | Smallest grey text on the install page and demo (contrast on its background) | 3.90–4.16 : 1 | 4.5 : 1 or more |
 
 Final run from fresh clones (`tests/run-all.sh`):
@@ -74,7 +77,15 @@ Final run from fresh clones (`tests/run-all.sh`):
    shows no suggestion there.
 9. Tests: `tests/other-audit.js` removed (the sweep covers every view it checked). New `bench.js`, `quick-unit.js`,
    `demo.js`, `pages.js`, `ia-fold.js` (stand-in AI gained a `long` mode), all in `run-all.sh`.
-10. Release: Startpage branch 1.8.1 (Home 1.2.2, Quick 1.4.1, IA 2.6.3); SearXNG branch 1.10.2 (Home 1.3.3,
+10. **Home widgets laid out the page once per widget while sizing their text** (read a width, set a size, read the
+    next width…). They now read all widths first, then set the sizes: 6 → 3 layouts while the home page loads. Safe
+    because a widget's width never depends on font size (`minmax(0, 1fr)` columns, inline-size containers).
+11. **The test runner reused any stand-in AI on :9999**; one started from the other branch lacks the picture route
+    the SearXNG image tests need, and they hung. `fakeai.js` now reports a hash of its source (`/whoami`), and
+    `run-all.sh` replaces any other copy (tested: old copy, other new copy, same copy, none running).
+12. `bench.js`: `--profile <page>` profiles any page over all runs (was: results page, last run only), and it
+    counts layouts and style recalculations per page.
+13. Release: Startpage branch 1.8.1 (Home 1.2.3, Quick 1.4.1, IA 2.6.3); SearXNG branch 1.10.2 (Home 1.3.4,
     Quick 1.5.2, IA 2.7.4), with changelog entries.
 
 The three changed scripts grew by 0.3–0.6 KB raw (0.1–0.2 KB gzip): the fixes and their comments. Compile times are
@@ -110,8 +121,7 @@ rejected by the environment service. These stay covered only by the sample pages
 2. **priv.au image check is borderline**: 10 or 11 of the first 12 pictures are sharp on a 2× screen depending on
    the live results (the test wants 11). Old and new scripts score the same (old: 11, 10, 10; new: 10, 10, 10, 11),
    so it's the live data, not this pass. Why those pictures stay soft wasn't looked into.
-3. **Running both branches' suites back to back** reuses the stand-in AI from the first run; the Startpage branch's
-   copy can't serve the SearXNG image tests, which then wait forever. Start it from the SearXNG copy (or stop it)
-   before that branch's run.
-4. Home page start-up (~12 ms) is now the largest start-up cost, almost all of it the widgets themselves. Splitting
-   their first paint from the clock/calendar `Intl` set-up could take a few ms off.
+3. Home page start-up (~12 ms) is now the largest start-up cost. Measured: 8–12 ms of it is the browser loading
+   its date-formatting data on the first date shown on a page, whichever call comes first (later calls: 0.1–0.2 ms).
+   The clock needs it to show the time, so deferring it would only move the cost or show the clock late. Not
+   changed.
