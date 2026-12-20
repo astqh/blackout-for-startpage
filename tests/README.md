@@ -8,9 +8,9 @@ Chromium with Playwright. Nothing here is installed by users.
 
 - Node 18+, Playwright and Chromium (`npm i -g playwright && npx playwright install chromium`, or set `CHROME` to a
   Chromium binary).
-- The stand-in AI service, `node tests/fakeai.js` (port 9999). `run-all.sh` starts it if it isn't running. It answers
+- The stand-in AI service, `node tests/fakeai.js` (port 9999). `run-all.sh` starts it if it isn't running, and replaces one started from another copy (say the other branch). It answers
   like an OpenAI-compatible service, streams its replies, logs every request, and can fail on purpose:
-  `curl "http://127.0.0.1:9999/ctl?mode=401"` (modes: normal, 401, 429, slow, drip, hang, offline, empty, skip).
+  `curl "http://127.0.0.1:9999/ctl?mode=401"` (modes: normal, 401, 429, slow, drip, hang, offline, empty, skip, long).
 
 Startpage itself is never contacted: `sp-pages.js` serves sample Startpage pages at www.startpage.com inside the test
 browser.
@@ -26,8 +26,13 @@ browser.
 | `speed.js` | The speed test card and its speedometer (Cloudflare answered by a stand-in) |
 | `ia.js` | Instant Answer: prompts, interface at 1600 and 400 px with and without the theme, errors, Stop |
 | `ia-bench.js` | Requests and time to the first words for an answer, a reload, follow-ups and a summary (`--check` to assert) |
+| `ia-fold.js` | Instant Answer folds a long answer with Show more (while streaming and at the end) and leaves a short one open |
+| `pages.js` | The install page and the demo's controls: WCAG AA contrast, no overflow, focus rings, at 1280 and 400 px |
+| `quick-unit.js` | Quick answers' parsers (timer, units, colour, random, parcel, currency) and Tweaks' clean links, in node |
+| `demo.js` | The demo embeds the current scripts (`node tools/build-demo.js` rebuilds it) and every scene renders |
+| `bench.js` | Sizes, compile time, each script's start-up, when each box appears, long tasks, hot pure code and layouts per page (`--check`: budgets, `--profile [page]`: top functions) |
 | `sweep.js` | Every view of every part at 1600 / 768 / 400 px, theme on and off, light and dark: screenshots and contact sheets in `shots/sweep/`, plus overflow, overlaps, names, contrast, focus rings, Esc, page errors (`quick` for a shorter run: 1600 and 400 px with the theme and without it in light, plus no theme in dark at 1600) |
-| `ui-audit.js`, `other-audit.js` | Screenshots into `tests/shots/` plus overflow, unnamed controls and faint text |
+| `ui-audit.js` | Instant Answer screenshots into `tests/shots/` plus overflow, unnamed controls and faint text (its check is also used by `sweep.js`) |
 
 `node tests/ia.js rel long` adds the 90-second "no reply at all" check.
 
