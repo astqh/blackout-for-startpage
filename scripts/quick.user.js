@@ -892,8 +892,10 @@ select option { background: var(--sp-surface, Canvas); color: var(--sp-ink, Canv
   const resultCount = () => document.querySelectorAll(SP ? ".w-gl > .result:not(.h)" : "#urls .result").length;
   const ownCorrection = () => !!document.querySelector(SP ? ".ss-gl-result" : "#corrections");
   function suggestions(q) {
-    const form = $("#search"), url = SP ? new URL("/suggestions?format=opensearch", location.href)
-      : new URL(((form && form.getAttribute("action")) || "search").replace(/search\/?$/, "autocompleter"), location.href);
+    const form = $("#search");
+    let url;   // (a page whose address isn't a web address, like the demo's frame, gets no suggestions rather than an error)
+    try { url = SP ? new URL("/suggestions?format=opensearch", location.href) : new URL(((form && form.getAttribute("action")) || "search").replace(/search\/?$/, "autocompleter"), location.href); }
+    catch (e) { return Promise.resolve([]); }
     url.searchParams.set("q", q);
     return fetch(url.href, { credentials: "same-origin", headers: SP ? { Accept: "application/json" } : { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } })
       .then((r) => (r.ok ? r.json() : [])).then((j) => (Array.isArray(j) && Array.isArray(j[1]) ? j[1] : Array.isArray(j) ? j : (j && j.suggestions) || []).map((x) => String(x && (x.text || x.phrase || x.value) || x)))
