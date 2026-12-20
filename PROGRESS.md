@@ -11,7 +11,7 @@ after each phase). `main` is not touched. Nothing is pushed without the owner's 
 - [x] Phase 3: benchmarks with budgets (`bench.js --check` in `run-all.sh`)
 - [x] Phase 4: performance and code quality
 - [x] Phase 5: UI (fix only, no redesign)
-- [ ] Phase 6: live tests of what was never tested (needs the network card)
+- [x] Phase 6: live tests: what priv.au allows done; the other sites stay blocked (see log)
 - [ ] Phase 7: final check on both branches, REPORT.md, ask before pushing
 
 ## Map
@@ -118,6 +118,17 @@ between identical runs), so start-up time per script, timed inside the page, is 
   diction 50/50. bench (A/B against `searxng`): Startpage results start-up 15.3 → 5.4 ms; SearXNG results
   4.1 → 3.9 ms, SearXNG home 2.0 → 1.8 ms (the home script waits for the page there, so its work isn't in the
   start-up number). bench now includes the SearXNG pages when a local SearXNG runs.
+
+- Phase 6: asked for a separate environment that allows startpage.com, speed.cloudflare.com, Frankfurter,
+  Open-Meteo, the F1 feed and Hugging Face. The environment service rejected the request, so these stay untested
+  live: real startpage.com, a real local AI model (its download comes from Hugging Face), the real speed test,
+  live currency, weather and F1. They are covered offline by the sample pages and the stand-in AI.
+- SearXNG video thumbnails, checked live on priv.au: each comes through the instance's image proxy at 480×360
+  (YouTube's `hqdefault`, letterboxed 4:3, so about 480×270 of picture after the grid crops it to 16:9). The grid
+  shows it at 316×178 px (1280–1600 wide) or 384×216 (400 wide): sharp at normal pixel density, slightly soft on
+  2× screens. A sharper source isn't possible without leaking: the proxy signs each address, and asking it for
+  `maxresdefault` with the same signature returns **400** (original: 200). Loading it from i.ytimg.com directly
+  would send the visitor to Google, which the instance's proxy exists to prevent. Left as is.
 
 ## Reverted attempts
 
