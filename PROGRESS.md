@@ -12,7 +12,7 @@ after each phase). `main` is not touched. Nothing is pushed without the owner's 
 - [x] Phase 4: performance and code quality
 - [x] Phase 5: UI (fix only, no redesign)
 - [x] Phase 6: live tests: what priv.au allows done; the other sites stay blocked (see log)
-- [ ] Phase 7: final check on both branches, REPORT.md, ask before pushing
+- [x] Phase 7: final check on both branches, REPORT.md (pushing waits for approval)
 
 ## Map
 
@@ -129,6 +129,13 @@ between identical runs), so start-up time per script, timed inside the page, is 
   2× screens. A sharper source isn't possible without leaking: the proxy signs each address, and asking it for
   `maxresdefault` with the same signature returns **400** (original: 200). Loading it from i.ytimg.com directly
   would send the visitor to Google, which the instance's proxy exists to prevent. Left as is.
+
+- Phase 7: release 1.8.1 (Startpage) / 1.10.2 (SearXNG) with changelog entries; demo rebuilt. Fresh clones of both
+  branches: every `run-all.sh` suite passes; full sweep 882/882 and 1176/1176; same-session A/B bench (base vs
+  final): results start-up 13.7 → 5.5 ms, quick page 13.8 → 4.0 ms, home 12.8 → 12.0 ms. The SearXNG image suite
+  stalled once because the stand-in AI left running by the Startpage branch's run has no `/img` route; with the
+  SearXNG copy it passes 29/29. Live priv.au image check: 10–11 of 12 sharp for old and new scripts alike (live
+  data). Full numbers in `REPORT.md`.
 
 ## Reverted attempts
 
