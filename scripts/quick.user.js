@@ -37,11 +37,13 @@
   if (window.top !== window.self) return;
 
   // Defaults follow the browser's language setting (e.g. "en-CA" → Canada → CAD, Celsius).
-  const REGION = (() => { try { return new Intl.Locale(navigator.language).maximize().region || ""; } catch (e) { return ""; } })();
+  // (worked out on first use: Intl takes a few ms to start, and most searches never need the region)
+  let region = null;
+  const REGION_ = () => region !== null ? region : (region = (() => { try { return new Intl.Locale(navigator.language).maximize().region || ""; } catch (e) { return ""; } })());
   const EURO = "AT BE HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES".split(" ");
   const localCurrency = () => ({ CA: "CAD", US: "USD", GB: "GBP", AU: "AUD", NZ: "NZD", JP: "JPY", CH: "CHF", IN: "INR", SE: "SEK", NO: "NOK", DK: "DKK",
-    PL: "PLN", CZ: "CZK", HU: "HUF", BR: "BRL", MX: "MXN", ZA: "ZAR", SG: "SGD", HK: "HKD", KR: "KRW", CN: "CNY", TR: "TRY", IL: "ILS" }[REGION] || (EURO.includes(REGION) ? "EUR" : "USD"));
-  const DEFAULTS = { enabled: true, timer: true, sound: true, parcel: true, colour: true, random: true, currency: true, units: true, speed: true, gauge: true, suggest: true, translate: true, translateAuto: true, home: localCurrency() };
+    PL: "PLN", CZ: "CZK", HU: "HUF", BR: "BRL", MX: "MXN", ZA: "ZAR", SG: "SGD", HK: "HKD", KR: "KRW", CN: "CNY", TR: "TRY", IL: "ILS" }[REGION_()] || (EURO.includes(REGION_()) ? "EUR" : "USD"));
+  const DEFAULTS = { enabled: true, timer: true, sound: true, parcel: true, colour: true, random: true, currency: true, units: true, speed: true, gauge: true, suggest: true, translate: true, translateAuto: true, home: "" };   // home currency: "" = from the browser's language
   const settings = () => Object.assign({}, DEFAULTS, GM_getValue("settings", {}));
   const saveSettings = (s) => GM_setValue("settings", s);
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -136,7 +138,7 @@
     if (/^1Z[0-9A-Z]{16}$/.test(n)) list = ["ups"];
     else if (/^[A-Z]{2}\d{9}CA$/.test(n)) list = ["canadapost"];
     else if (/^[A-Z]{2}\d{9}US$/.test(n)) list = ["usps"];
-    else if (/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(n)) list = REGION === "US" ? ["usps"] : REGION === "CA" ? ["canadapost"] : [];   // international post
+    else if (/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(n)) list = REGION_() === "US" ? ["usps"] : REGION_() === "CA" ? ["canadapost"] : [];   // international post
     else if (/^TBA\d{12}$/.test(n)) return { type: "parcel", n, list: [], amazon: true };
     else if (/^[A-Z]{3}\d{9}$/.test(n)) list = ["purolator"];
     else if (/^\d+$/.test(n)) {
@@ -275,7 +277,8 @@
     const amount = parseFloat(m[2].replace(/,/g, ""));
     let to = m[5] ? curOf(m[5]) : null;
     if (m[5] && !to) return null;
-    if (!to) to = settings().home === from ? (from === "USD" ? "EUR" : "USD") : settings().home;
+    const home = settings().home || localCurrency();
+    if (!to) to = home === from ? (from === "USD" ? "EUR" : "USD") : home;
     return amount > 0 ? { type: "currency", amount, from, to } : null;
   }
 
@@ -523,7 +526,7 @@ select option { background: var(--sp-surface, Canvas); color: var(--sp-ink, Canv
       ["translate", "Translation searches → Startpage's translator"], ["translateAuto", "…straight away when the search is clear (otherwise a button)"]].map(([k, l]) =>
       '<label><span>' + l + '</span><input type="checkbox" data-opt="' + k + '"' + (s[k] ? " checked" : "") + "></label>").join("") +
       '<div class="orow"><span>Your currency (for “100 euros”)</span><select data-opt="home" aria-label="Your currency">' +
-      Object.keys(CURRENCIES).map((c) => '<option value="' + c + '"' + (c === s.home ? " selected" : "") + ">" + c + " · " + esc(CURRENCIES[c]) + "</option>").join("") + "</select></div>" +
+      Object.keys(CURRENCIES).map((c) => '<option value="' + c + '"' + (c === (s.home || localCurrency()) ? " selected" : "") + ">" + c + " · " + esc(CURRENCIES[c]) + "</option>").join("") + "</select></div>" +
       '<div class="orow off"><span>Turn back on later: Violentmonkey icon → Quick answers on/off</span><button type="button" class="b offbtn">Turn quick answers off</button></div>';
     const show = (open) => { optsOpen = open; box.hidden = !open; btn.setAttribute("aria-expanded", String(open)); };
     show(optsOpen);
