@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tweaks for Startpage
 // @namespace    blackout-for-startpage/tweaks
-// @version      1.1.0
+// @version      1.2.0
 // @license      MIT
 // @homepageURL  https://github.com/astqh/blackout-for-startpage
 // @supportURL   https://github.com/astqh/blackout-for-startpage/issues
@@ -29,7 +29,7 @@
   "use strict";
   if (window.top !== window.self) return;
 
-  const DEFAULTS = { sameTab: true, noAdblockBanner: true, noPrivateBadge: true, tools: true, keys: true, anonInline: false };
+  const DEFAULTS = { sameTab: true, noAdblockBanner: true, noPrivateBadge: true, tools: true, keys: true, anonInline: false, cleanLinks: true };
   const S = Object.assign({}, DEFAULTS, GM_getValue("settings", {}));
   const save = () => GM_setValue("settings", S);
   const SITES = Object.assign({ hidden: [], pinned: [] }, GM_getValue("sites", {}));
@@ -134,7 +134,7 @@
   // Colours come from the Blackout theme (--sp-*) when it is on, otherwise a plain light or dark look that
   // follows the page.
   const VARS = ":host { --bg: var(--sp-surface, #ffffff); --bg2: var(--sp-surface-2, #f1f3f4); --ink: var(--sp-ink, #1f1f1f); --ink2: var(--sp-ink-2, #474747);" +
-    " --muted: var(--sp-muted, #70757a); --line: var(--sp-line-strong, #dadce0); --acc: var(--sp-accent, #1a0dab); --onacc: var(--sp-bg, #ffffff);" +
+    " --muted: var(--sp-muted, #5f6368); --line: var(--sp-line-strong, #dadce0); --acc: var(--sp-accent, #1a0dab); --onacc: var(--sp-bg, #ffffff);" +
     ' --font: var(--sp-font, "Segoe UI", system-ui, sans-serif); --mono: var(--sp-mono, Consolas, ui-monospace, monospace); }' +
     " :host([data-dark]) { --bg: var(--sp-surface, #202124); --bg2: var(--sp-surface-2, #303134); --ink: var(--sp-ink, #e8eaed); --ink2: var(--sp-ink-2, #bdc1c6);" +
     " --muted: var(--sp-muted, #9aa0a6); --line: var(--sp-line-strong, #3c4043); --acc: var(--sp-accent, #8ab4f8); --onacc: var(--sp-bg, #202124); }" +
@@ -142,8 +142,8 @@
   let darkCache = null;
   function isDark() {
     if (darkCache !== null) return darkCache;
-    const c = (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) || []).map(Number);
-    darkCache = c.length < 3 || c[3] === 0 ? matchMedia("(prefers-color-scheme: dark)").matches : 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 128;
+    // body, then html, then any full-page wrapper; nothing painted means the browser canvas (dark only if the page asks)
+    darkCache = (() => { const rgb = (e) => (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || []).map(Number); for (const e of [document.body, document.documentElement, ...document.elementsFromPoint(innerWidth / 2, innerHeight - 2).reverse()]) { const c = rgb(e); if (c.length >= 3 && c[3] !== 0) return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 128; } const cs = getComputedStyle(document.documentElement).colorScheme || ""; return /dark/.test(cs) && (!/light/.test(cs) || matchMedia("(prefers-color-scheme: dark)").matches); })();
     return darkCache;
   }
   function shadowHost(tag, styles, html) {
@@ -200,6 +200,28 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; borde
     note.root.querySelector(".t").textContent = count + (count === 1 ? " result" : " results") + " from " + sites.join(", ") + (showHidden ? " shown faded." : " hidden.");
     note.root.querySelector('[data-a="toggle"]').textContent = showHidden ? "Hide again" : "Show";
     if (gl.nextElementSibling !== note.host) gl.after(note.host);
+  }
+
+  // ---- clean links: result addresses sometimes carry tracking tags for the site's statistics (utm_source, fbclid,
+  //      gclid, srsltid…). They come off the link, so opening or copying it doesn't pass them on; nothing else changes.
+  const TRACKING = /^(utm_[a-z_]+|fbclid|gclid|gclsrc|dclid|gbraid|wbraid|msclkid|mc_cid|mc_eid|igshid|yclid|_hsenc|_hsmi|mkt_tok|vero_id|oly_enc_id|oly_anon_id|twclid|ttclid|li_fat_id|srsltid)$/i;
+  function cleanUrl(href) {
+    try {
+      const u = new URL(href);
+      const parts = u.search.slice(1).split("&").filter(Boolean), keep = parts.filter((p) => !TRACKING.test(decodeURIComponent(p.split("=")[0])));
+      if (keep.length === parts.length) return href;
+      u.search = keep.length ? "?" + keep.join("&") : "";
+      return u.href;
+    } catch (e) { return href; }
+  }
+  function cleanLinks() {
+    if (!S.cleanLinks) return;
+    for (const a of document.querySelectorAll(".w-gl > .result a[href]:not([data-spt-clean])")) {
+      a.setAttribute("data-spt-clean", "");
+      if (!/^https?:/i.test(a.href) || /(^|\.)startpage\.com$/i.test(a.hostname)) continue;   // Startpage's own links (Anonymous View) stay
+      const c = cleanUrl(a.href);
+      if (c !== a.href) a.setAttribute("href", c);
+    }
   }
 
   // ---- apply the rules to the results on the page (cheap; runs again whenever the page changes)
@@ -352,7 +374,15 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
       '<button type="button" class="x" aria-label="Close">' + ICON.close + "</button></div>" + html + "</div>";
     const close = () => { ov.remove(); if (back && back.focus) back.focus({ preventScroll: true }); };
     ov.addEventListener("click", (e) => { if (e.target === ov || e.target.closest(".x")) close(); });
-    ov.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); close(); } });
+    ov.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Escape") { e.preventDefault(); close(); return; }
+      if (e.key !== "Tab") return;                              // Tab stays inside the panel while it's open
+      const f = Array.from(ov.querySelectorAll("button, input, select, textarea, a[href]")).filter((x) => !x.disabled && x.getClientRects().length);
+      const first = f[0], last = f[f.length - 1], cur = u.root.activeElement;
+      if (e.shiftKey && (cur === first || !ov.contains(cur))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (cur === last || !ov.contains(cur))) { e.preventDefault(); first.focus(); }
+    });
     u.root.append(ov);
     ov.querySelector(".x").focus();
     return ov;
@@ -363,7 +393,7 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
       '<p class="sub">Keys act on the result you picked with <b>j</b> / <b>k</b> (it gets an outline), or else on the one under your mouse pointer. They do nothing while you type in a box.</p><table>' +
       [[k("j", "k"), "Next / previous result"], [k("Enter", "o"), "Open it"], [k("a"), "Open it in Anonymous View (Startpage visits the site for you)"],
         [k("s"), "Summarize it (needs the Instant Answer script)"], [k("c"), "Copy its link"], [k("p"), "Pin its site to the top of your results"],
-        [k("h"), "Hide its site from your results"], [k("m"), "Open its ⋮ menu"], [k("/"), "Jump to the search box"], [k("Esc"), "Close, or clear the outline"], [k("?"), "This list"]]
+        [k("h"), "Hide its site from your results"], [k("m"), "Open its ⋮ menu"], [k("/"), "Jump to the search box"], [k("g", "i"), "Images tab (g then w, i, v or n: Web, Images, Videos, News)"], [k("Esc"), "Close, or clear the outline"], [k("?"), "This list"]]
         .map((row) => "<tr><td>" + row[0] + "</td><td>" + row[1] + "</td></tr>").join("") + "</table>");
   }
   function cleanSite(v) {
@@ -468,6 +498,22 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
     const first = list.findIndex((r) => r.getBoundingClientRect().bottom > 80);
     select(list[h >= 0 ? h : Math.max(0, first)]);
   }
+  // g then w / i / v / n: the Web, Images, Videos or News tab (on any Startpage results page, not just Web)
+  const TABS = { w: ["web", "Web"], i: ["images", "Images"], v: ["video", "Videos"], n: ["news", "News"] };
+  let gAt = 0;
+  const tabLink = (name) => document.querySelector(".vertical-link-" + name + " a[href], a.vertical-link-" + name + ", .vertical-link-" + name + " button, button.vertical-link-" + name);
+  document.addEventListener("keydown", (e) => {
+    if (!S.keys || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    const t = e.target;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable || (t.shadowRoot && t.shadowRoot.activeElement)) return;
+    if (e.key === "g") { gAt = Date.now(); return; }
+    const tab = gAt && Date.now() - gAt < 1500 && TABS[e.key];
+    gAt = 0;
+    if (!tab) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const el = tabLink(tab[0]);
+    if (el) el.click(); else toast("There's no " + tab[1] + " tab on this page.");
+  }, true);
   const KEYS = { Enter: "open", o: "open", a: "anon", s: "sum", c: "copy", p: "pin", h: "hide", m: "menu", ".": "menu", ":": "menu" };
   document.addEventListener("keydown", (e) => {
     if (!S.keys || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.isComposing || !document.querySelector(".w-gl")) return;
@@ -497,11 +543,12 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
   const onReady = () => {
     addCss();                                  // put back if the page removed it
     hideBanner(document.body);
+    cleanLinks();
     if (S.tools) apply();                      // attributes only (pinned, hidden) so nothing flashes
     let queued = false;
     new MutationObserver(() => {
       if (queued) return; queued = true;
-      requestAnimationFrame(() => { queued = false; addCss(); hideBanner(document.body); if (S.tools) apply(); });
+      requestAnimationFrame(() => { queued = false; addCss(); hideBanner(document.body); cleanLinks(); if (S.tools) apply(); });
     }).observe(document.body, { childList: true, subtree: true });
     // ⋮ buttons go in once Startpage has finished building the page (adding them earlier makes it rebuild)
     const goLive = () => setTimeout(() => { live = true; if (S.tools) { window.dispatchEvent(new CustomEvent("sp-ai:ping")); apply(); } }, 300);
@@ -516,6 +563,7 @@ button:focus-visible, .x:focus-visible { outline: 2px solid var(--acc); outline-
     tools: "⋮ menu on results (summary, Anonymous View, pin, hide)",
     keys: "Keyboard keys (press ? on a results page)",
     anonInline: "Also show \"Visit in Anonymous View\" under each result",
+    cleanLinks: "Take tracking tags (utm_source, fbclid…) off result links",
   };
   Object.keys(LABELS).forEach((k) => GM_registerMenuCommand((S[k] ? "✓ " : "✗ ") + LABELS[k] + " (click to switch, then reload)", () => { S[k] = !S[k]; save(); location.reload(); }));
   GM_registerMenuCommand("Hidden and pinned sites…", () => openSites());

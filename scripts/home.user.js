@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Home widgets for Startpage
 // @namespace    blackout-for-startpage/home
-// @version      1.2.0
+// @version      1.2.3
 // @license      MIT
 // @homepageURL  https://github.com/astqh/blackout-for-startpage
 // @supportURL   https://github.com/astqh/blackout-for-startpage/issues
@@ -40,11 +40,13 @@
 
   // ---------------------------------------------------------------- settings
   // Defaults follow the browser's language setting (e.g. "en-CA" → Canada → CAD, Celsius).
-  const REGION = (() => { try { return new Intl.Locale(navigator.language).maximize().region || ""; } catch (e) { return ""; } })();
+  // (Intl is slow to start, about 10 ms: only the home page needs the region and clock defaults)
+  const REGION = isHome ? (() => { try { return new Intl.Locale(navigator.language).maximize().region || ""; } catch (e) { return ""; } })() : "";
   const EURO = "AT BE HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES".split(" ");
   const localCurrency = () => ({ CA: "CAD", US: "USD", GB: "GBP", AU: "AUD", NZ: "NZD", JP: "JPY", CH: "CHF", IN: "INR", SE: "SEK", NO: "NOK", DK: "DKK",
     PL: "PLN", CZ: "CZK", HU: "HUF", BR: "BRL", MX: "MXN", ZA: "ZAR", SG: "SGD", HK: "HKD", KR: "KRW", CN: "CNY", TR: "TRY", IL: "ILS" }[REGION] || (EURO.includes(REGION) ? "EUR" : "USD"));
-  const DEFAULTS = {
+  const LOOK0 = { accent: "", page: "", search: "", widget: "", glass: false, imgLight: false };   // "" = the theme's own colour
+  const DEFAULTS = !isHome ? { look: LOOK0 } : {
     enabled: true,
     order: ["clock", "weather", "f1", "shortcuts", "notes", "calendar", "currency", "timer"],
     on: { clock: true, weather: true, f1: true, shortcuts: true, notes: true, calendar: false, currency: false, timer: false },
@@ -60,9 +62,10 @@
     currency: { base: localCurrency(), list: ["USD", "EUR", "GBP", "CAD"].filter((c) => c !== localCurrency()).slice(0, 3), amount: 1 },
     timer: { minutes: 5, endAt: 0, left: 0 },
     size: {},                                             // per widget: { w: columns out of 6, h: height in px, 0 = fits its content }
-    look: { accent: "", page: "", search: "", widget: "", glass: false, imgLight: false },   // "" = the theme's own colour
+    look: LOOK0,
   };
   function load() {
+    if (!isHome) return { look: Object.assign({}, LOOK0, (GM_getValue("settings", {}) || {}).look) };   // other pages: only your accent
     const s = Object.assign({}, DEFAULTS, GM_getValue("settings", {}));
     for (const k of ["on", "clock", "weather", "currency", "timer", "size", "look"]) s[k] = Object.assign({}, DEFAULTS[k], s[k]);
     s.order = s.order.filter((id, i) => s.order.indexOf(id) === i).concat(DEFAULTS.order.filter((id) => !s.order.includes(id)));
@@ -640,10 +643,11 @@ textarea { width: 100%; flex: 1; min-height: 7.5em; resize: vertical; line-heigh
     try { return largestFit(m, w, h); } finally { m.remove(); }
   }
   const fitted = new WeakMap();   // card -> what it was fitted for, so unchanged widgets are skipped
-  function fit(c, force) {
-    const body = c.querySelector(".cb"), w = c.clientWidth;
+  const isFixed = (c) => c.classList.contains("sized") && getComputedStyle(c).containerType === "size";   // a height that applies
+  function fit(c, force, seen) {
+    const body = c.querySelector(".cb"), w = seen ? seen.w : c.clientWidth;
     if (!body || !w) return;
-    const fixed = c.classList.contains("sized") && getComputedStyle(c).containerType === "size";   // a height that applies
+    const fixed = seen ? seen.fixed : isFixed(c);
     const size = (v) => sizeVar(c, v);
     if (!fixed) {
       c.classList.remove("compact");
@@ -662,7 +666,13 @@ textarea { width: 100%; flex: 1; min-height: 7.5em; resize: vertical; line-heigh
     size(v);
     fitted.set(c, { sig });
   }
-  function fitAll(force) { if (root) for (const c of root.querySelectorAll(".grid > .card")) fit(c, force); }
+  // Read every widget's width first, then set the sizes: one layout instead of one per widget. (A widget's width never
+  // depends on font sizes: the columns are minmax(0, 1fr) and each card is an inline-size container.)
+  function fitAll(force) {
+    if (!root) return;
+    const cards = Array.from(root.querySelectorAll(".grid > .card")), seen = cards.map((c) => ({ w: c.clientWidth, fixed: isFixed(c) }));
+    cards.forEach((c, i) => fit(c, force, seen[i]));
+  }
   // widgets fill in later (weather, rates, the F1 card) and windows change size: fit again, at most once a frame
   let fitQueued = false;
   const fitSoon = () => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitAll(); }); };
@@ -788,6 +798,13 @@ textarea { width: 100%; flex: 1; min-height: 7.5em; resize: vertical; line-heigh
   }
   // On the corner button: arrow keys resize (left and right by a column, up and down by 20 px), Home resets.
   function onKeyDown(e) {
+    // Esc closes Look, then leaves Customize (like Done)
+    if (e.key === "Escape" && editing) {
+      e.preventDefault();
+      if (lookOpen) { lookOpen = false; renderLook(); drawBar(); const b = root.querySelector("[data-a=look]"); if (b) b.focus(); }
+      else { const d = root.querySelector("[data-a=done]"); if (d) d.click(); }
+      return;
+    }
     const rs = e.target.closest && e.target.closest(".rs");
     if (!rs || !editing) return;
     const c = rs.closest(".card"), id = c.dataset.id, z = sizeOf(id);
@@ -942,8 +959,9 @@ textarea { width: 100%; flex: 1; min-height: 7.5em; resize: vertical; line-heigh
   function onContextMenu(e) { if (press && (press.held || press.drag)) e.preventDefault(); }
 
   function isDark() {
-    const c = (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) || []).map(Number);
-    return c.length < 3 || c[3] === 0 ? matchMedia("(prefers-color-scheme: dark)").matches : 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 128;
+    // what's actually painted behind the page: body, then html, then any full-page wrapper; with nothing painted
+    // the browser's own canvas shows, which is dark only when the page asks for a dark colour scheme
+    return (() => { const rgb = (e) => (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || []).map(Number); for (const e of [document.body, document.documentElement, ...document.elementsFromPoint(innerWidth / 2, innerHeight - 2).reverse()]) { const c = rgb(e); if (c.length >= 3 && c[3] !== 0) return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 128; } const cs = getComputedStyle(document.documentElement).colorScheme || ""; return /dark/.test(cs) && (!/light/.test(cs) || matchMedia("(prefers-color-scheme: dark)").matches); })();
   }
   function place() {
     if (!host) return false;
@@ -969,6 +987,7 @@ textarea { width: 100%; flex: 1; min-height: 7.5em; resize: vertical; line-heigh
     root.addEventListener("pointerdown", onPointerDown);
     root.addEventListener("contextmenu", onContextMenu);
     root.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && editing) onKeyDown(e); });   // Esc from the page too
     root.addEventListener("dblclick", onDblClick);
     root.addEventListener("input", onLookInput);
     root.addEventListener("change", (e) => { if (e.target.matches && e.target.matches("input[type=color][data-k]")) { clearTimeout(lookSaveT); save(); } });
